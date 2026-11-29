@@ -7,7 +7,7 @@
   const KEY = 'simulator-cpp-course-v2' + (new URLSearchParams(location.search).has('qa') ? '-qa' : '');
   const $ = s => document.querySelector(s);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const initial = () => ({version:2,last:'l01',quiz:{},practice:{},answers:{},notes:{},bookmarks:[],drafts:{},practiceDrafts:{},mentor:'ada'});
+  const initial = () => ({version:2,last:'l01',quiz:{},practice:{},answers:{},notes:{},bookmarks:[],drafts:{},practiceDrafts:{},errors:[],mentor:'ada'});
   const icons = {
     home:'M3 10 12 3l9 7v10H3Z M9 20v-7h6v7',
     book:'M12 5v16 M12 5C8 2 4 3 2 4v15c4-1 7-1 10 2 3-3 6-3 10-2V4c-4-1-7-2-10 1Z',
@@ -59,6 +59,7 @@
         else if (typeof v === 'string') out[k][l.id] = v.slice(0,50000);
       }
     }
+    if(Array.isArray(raw.errors)) out.errors=raw.errors.filter(e=>e&&typeof e==='object'&&byId[e.lesson]&&['practice','quiz'].includes(e.kind)&&typeof e.message==='string'&&Number.isFinite(e.at)).slice(-200).map(e=>({lesson:e.lesson,kind:e.kind,message:e.message.slice(0,500),at:e.at}));
     if (Array.isArray(raw.bookmarks)) out.bookmarks = [...new Set(raw.bookmarks.filter(id => typeof id === 'string' && byId[id]))];
     return out;
   }
@@ -93,9 +94,9 @@
   }
   function intro(label,title,description) { return `<div class="page-intro"><div class="eyebrow">${label}</div><h1>${title}</h1><p>${description}</p></div>`; }
   let route='home', current=null, lessonTab='theory', filter='Все', query='', labTab='pointer', pointerValue=42, bits=42, stackStep=0, endian='little';
-  const views = [['home','home','Обзор'],['course','book','Мой курс'],['practice','code','Практика'],['lab','flask','Лаборатория'],['book','scan','Карта книги'],['progress','chart','Мой прогресс'],['notes','note','Заметки']];
+  const views = [['home','home','Обзор'],['course','book','Мой курс'],['practice','code','Практика'],['lab','flask','Лаборатория'],['book','scan','Карта книги'],['progress','chart','Мой прогресс'],['errors','spark','Ошибки'],['notes','note','Заметки']];
   function renderNav() {
-    $('#nav').innerHTML = views.map(([id,ico,name])=>`<a class="nav-item ${route===id || (id==='course'&&route==='lesson')?'active':''}" href="#${id}" ${route===id?'aria-current="page"':''}>${icon(ico)}<span>${name}</span>${id==='course'?'<small>40</small>':''}</a>`).join('');
+    $('#nav').innerHTML = views.map(([id,ico,name])=>`<a class="nav-item ${route===id || (id==='course'&&route==='lesson')?'active':''}" href="#${id}" ${route===id?'aria-current="page"':''}>${icon(ico)}<span>${name}</span>${id==='course'?'<small>40</small>':id==='errors'&&state.errors.length?'<small>'+state.errors.length+'</small>':''}</a>`).join('');
     $('#page-name').textContent = route==='lesson'?'Урок '+current.number:(views.find(v=>v[0]===route)?.[2]||'Обзор');
   }
   const mentors = {
@@ -163,17 +164,25 @@
     const count=completed(), percent=pct(count,40);
     return `${intro('05 / ТВОЙ ПРОГРЕСС','Понимание складывается из шагов.','Пройденным считается урок, в котором верно решены и вопрос, и практическая задача.')}<section class="progress-hero panel"><div class="ring" style="--percent:${percent}%"><div><strong>${percent}%</strong><small>${count} из 40 уроков</small></div></div><div><h2>${count===40?'Весь маршрут пройден. Отличная работа.':count?'Продолжай с того, где остановился.':'Первая понятная программа — уже начало.'}</h2><p>Прогресс, закладки, заметки и черновики хранятся в этом браузере. Экспортируй их для переноса или резервной копии.</p><div class="button-row"><a class="button primary" href="#lesson/${next().id}">К следующему уроку ${icon('arrow')}</a><button class="button" data-export>Экспорт</button><button class="button ghost" data-import>Импорт</button><input id="import-file" type="file" accept="application/json,.json" hidden></div><p class="footer-note">Импорт объединяет пройденные уроки и закладки. Заметки и черновики из файла заменят совпадающие записи.</p></div></section>${levelCard()}${rewardsCard()}<section class="panel progress-bars">${modules.map(m=>{const all=members(m.id),n=all.filter(done).length;return `<div><div class="progress-label"><a href="#course/${m.id}">${m.id+1}. ${m.title}</a><span>${n} / ${all.length}</span></div><div class="bar"><div style="width:${pct(n,all.length)}%"></div></div></div>`;}).join('')}</section>`;
   }
+  function errorsPage() {
+    const entries=state.errors.slice().reverse();
+    return `${intro('РАЗБОР ОШИБОК','Учимся на попытках.','Здесь сохраняются неудачные проверки в вопросах и практике — максимум 200 последних попыток в этом браузере. Несовпадение с образцом не всегда означает ошибку C++.')}<div class="error-summary"><strong>Ошибки <span>${entries.length}</span></strong><small>Учитываются с момента добавления журнала</small></div>${entries.length?'<div class="error-list">'+entries.map(e=>{const l=byId[e.lesson];const date=new Date(e.at).toLocaleString('ru-RU',{dateStyle:'short',timeStyle:'short'});const advice=e.kind==='quiz'?'Повтори объяснение темы и попробуй ответить своими словами.':(l.hint||'Повтори пример урока и сравни указанное место со своим кодом.');return `<article class="panel error-card"><div class="error-card-top"><strong>Урок ${l.number}: ${esc(l.title)}</strong><small>${esc(date)}</small></div><p><b>${e.kind==='quiz'?'Вопрос':'Практика'}:</b> ${esc(e.message)}</p><p><b>Что повторить:</b> ${esc(advice)}</p><div class="button-row"><a class="button" href="#lesson/${l.id}">Объяснение урока</a><a class="button ghost" href="${bookLink(l.page)}" target="_blank" rel="noopener">Книга · стр. ${l.page}</a></div><p class="small muted">Раздел книги: ${esc(l.ref)}</p></article>`}).join('')+'</div>':'<div class="empty">Пока записей нет. Если ответ при проверке не совпадёт с ожидаемым, здесь появится разбор.</div>'}`;
+  }
+  function recordError(lesson,kind,message){
+    state.errors.push({lesson:lesson.id,kind,message:String(message).slice(0,500),at:Date.now()});
+    if(state.errors.length>200)state.errors=state.errors.slice(-200);
+  }
   function notes() {
     const ids=lessons.filter(l=>Object.hasOwn(state.notes,l.id));
     return `${intro('06 / СОБЕРИ СВОИ ОТКРЫТИЯ','Самое полезное — своими словами.','Запиши, как ты понял идею. Вернись к ней после следующего эксперимента.')}<div class="toolbar"><select id="new-note-lesson" class="field" aria-label="Урок для новой заметки">${lessons.map(l=>`<option value="${l.id}">${l.number}. ${esc(l.title)}</option>`).join('')}</select><button class="button primary" data-new-note>Добавить заметку</button></div><div class="notes-grid">${ids.length?ids.map(l=>`<section class="panel note-card"><div class="section-head"><h3>${l.number}. ${esc(l.title)}</h3><a class="text-link" href="#lesson/${l.id}">↗</a></div><textarea class="field note-area" data-note="${l.id}" aria-label="Заметка: ${esc(l.title)}">${esc(state.notes[l.id])}</textarea><div class="save-status">Сохраняется в этом браузере</div></section>`).join(''):'<div class="empty">Пока здесь чистый лист. Добавь свою первую заметку.</div>'}</div><div class="section-head" style="margin-top:35px"><h2>Закладки</h2></div>${state.bookmarks.length?`<div class="course-grid">${state.bookmarks.map(id=>{const l=byId[id];return `<a class="journey" href="#lesson/${id}"><span class="module-icon">${icon('bookmark')}</span><div><h3>${esc(l.title)}</h3><p>Урок ${l.number} · ${modules[l.module].title}</p></div></a>`;}).join('')}</div>`:'<div class="empty">Нажми на значок закладки рядом с названием урока.</div>'}`;
   }
   function render() {
     renderNav();
-    $('#content').innerHTML = ({home,course,lesson,practice:editorPage,lab,book,progress,notes}[route]||home)();
+    $('#content').innerHTML = ({home,course,lesson,practice:editorPage,lab,book,progress,errors:errorsPage,notes}[route]||home)();
   }
   function navigate() {
     const [r,id]=location.hash.slice(1).split('/');
-    route=['home','course','lesson','practice','lab','book','progress','notes'].includes(r)?r:'home';
+    route=['home','course','lesson','practice','lab','book','progress','errors','notes'].includes(r)?r:'home';
     current=byId[id]||byId[state.last];
     if(route==='lesson') { state.last=current.id; save(); lessonTab='theory'; }
     if(route==='course') { filter='Все'; query=''; }
@@ -262,7 +271,8 @@
         if(file.size>8*1024*1024) throw Error('Файл слишком большой. Максимум 8 МБ.');
         const incoming=cleanState(JSON.parse(await file.text()));
         for(const k of ['quiz','practice','answers','notes','drafts']) Object.assign(state[k],incoming[k]);
-        state.bookmarks=[...new Set([...state.bookmarks,...incoming.bookmarks])];save();render();toast('Прогресс импортирован');
+        state.bookmarks=[...new Set([...state.bookmarks,...incoming.bookmarks])];
+        state.errors=[...state.errors,...incoming.errors].sort((a,b)=>a.at-b.at).slice(-200);save();render();toast('Прогресс импортирован');
       } catch(err) {toast(err.message==='Нужен файл прогресса Simulator версии 2.'?err.message:'Не удалось прочитать файл прогресса. Проверь формат JSON и размер.');}
     }
   });
@@ -291,6 +301,7 @@
     const oldCount=completed(), val=$('#practice-code').value, result=compareProgram(val,current);
     state.practiceDrafts[current.id]=val;
     if(result.ok) state.practice[current.id]=true;
+    else if(val.trim()) recordError(current,'practice',result.message);
     save();const fb=$('#answer-feedback');fb.hidden=false;fb.className='feedback '+(result.ok?'correct':'wrong');
     fb.textContent=result.ok?'✓ Программа совпадает с учебным решением. '+(state.quiz[current.id]?'Урок пройден.':'Теперь ответь на вопрос выше.'):result.message;
     const output=$('#practice-output');output.hidden=!result.ok;
@@ -310,6 +321,7 @@
     if(Object.hasOwn(el.dataset,'quiz')) {
       const oldCount=completed(), answer=Number(el.dataset.quiz), ok=answer===current.quiz.answer;
       if(ok) state.quiz[current.id]=true;
+      else recordError(current,'quiz','Ответ не совпал с верным. '+current.quiz.explanation);
       document.querySelectorAll('[data-quiz]').forEach(b=>b.classList.remove('correct','wrong'));
       el.classList.add(ok?'correct':'wrong');
       const fb=$('#quiz-feedback');fb.hidden=false;fb.className='feedback '+(ok?'correct':'wrong');
