@@ -19,6 +19,8 @@
 :root{--bg:#101a23;--term:#101c2a;--line:#334850;--line2:#344b53;--ink:#f8fafc;--muted:#b1c1cd;--aqua:#ffd32a;--blue:#8ed5ff}
 body{background:#101a23}.page{max-width:1120px}header{background:#ffd01a;color:#784600;border-radius:24px;padding:18px 24px;margin-bottom:20px;box-shadow:0 6px 0 #c89700}.brand b{color:#b06600}.safe{background:#fff2a3;border:0;color:#795200;font-weight:750}.hero{display:flex;align-items:center;justify-content:space-between;gap:20px;background:repeating-linear-gradient(135deg,#ffd51d 0 110px,#ffca08 110px 220px);color:#744300;padding:30px;border-radius:24px;min-height:230px}.hero h1{font-size:clamp(1.9rem,4vw,3rem)}.hero .lead{color:#805500}.hero img{width:min(43%,410px);max-height:260px;object-fit:cover;align-self:center;border-radius:20px}.path{display:flex;align-items:center;gap:14px;margin:26px 0;flex-wrap:wrap}.path-label{color:#b6c9d1;font-weight:700;margin-right:8px}.node{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;background:#ffd021;color:#8a5600;font-weight:900;font-size:1.3rem;border:4px solid #ffc500;box-shadow:0 6px 0 #c58c00}.node.active{outline:3px solid #fff5a5;outline-offset:3px}.node.locked{background:#34434d;border-color:#465b65;color:#aebdc6;box-shadow:0 6px 0 #202c33}.connector{width:48px;height:5px;border-radius:6px;background:#536873}.task{border-color:#ffd32a;background:#1b2b35;border-radius:0 16px 16px 0;padding:15px 18px}.chip{background:#263943;border-color:#445b62}.terminal,.output{box-shadow:none}.primary{background:#ffd32a;color:#553b00;box-shadow:0 5px 0 #b48700}.secondary{background:#2f637f;color:white;box-shadow:0 5px 0 #1c4359}.card{background:#1c2c35;border-color:#364c54}.note.ok{background:#173d32}.mascot-caption{font-size:.8rem;color:#8d5d00;font-weight:750}.path a{color:inherit;text-decoration:none}
 @media(max-width:700px){.hero{padding:22px;min-height:0;align-items:center}.hero img{width:42%}.hero h1{font-size:1.8rem}.hero .lead{font-size:.94rem}.node{width:52px;height:52px}.connector{width:24px}.page{padding-top:15px}header{flex-direction:row}}
+
+.mentor-chat{display:flex;align-items:center;gap:22px;margin:24px 0;padding:16px 20px;border-radius:22px;background:#1b2b35;border:1px solid #3b5158}.mentor-face{position:relative;width:92px;height:92px;flex:none;border-radius:44% 44% 48% 48%;background:#e6a776;border:5px solid #a66c4b;box-shadow:0 -11px 0 0 #3b342f inset}.mentor-face:before{content:"";position:absolute;top:-12px;left:2px;right:2px;height:25px;background:#3b342f;border-radius:50% 50% 25% 25%}.mentor-eye{position:absolute;top:30px;width:13px;height:17px;background:#2d3032;border-radius:50%;animation:blink 5s infinite}.mentor-eye.left{left:19px}.mentor-eye.right{right:19px}.mentor-mouth{position:absolute;left:29px;bottom:16px;width:25px;height:11px;border-bottom:4px solid #643c34;border-radius:0 0 50% 50%;transition:.2s}.mentor-face.no .mentor-mouth{border-bottom:0;border-top:4px solid #643c34;border-radius:50% 50% 0 0}.mentor-face.ok .mentor-mouth{height:15px;background:#813b31;border:0;border-radius:3px 3px 14px 14px}.mentor-face.no{animation:wobble .55s ease}.mentor-face.ok{animation:cheer .65s ease}.speech{position:relative;flex:1;background:#fff;color:#26383e;border-radius:18px;padding:16px 20px;line-height:1.45;font-weight:600}.speech:before{content:"";position:absolute;left:-12px;top:28px;border-width:10px 13px 10px 0;border-style:solid;border-color:transparent white transparent transparent}@keyframes blink{0%,45%,49%,100%{transform:scaleY(1)}47%{transform:scaleY(.12)}}@keyframes wobble{0%,100%{transform:rotate(0)}25%{transform:rotate(-8deg)}75%{transform:rotate(8deg)}}@keyframes cheer{0%,100%{transform:translateY(0)}35%{transform:translateY(-12px)}65%{transform:translateY(-4px)}}@media(prefers-reduced-motion:reduce){.mentor-face,.mentor-eye{animation:none!important}}@media(max-width:600px){.mentor-chat{gap:14px;padding:14px}.mentor-face{width:72px;height:72px}.mentor-eye{top:23px;width:10px;height:13px}.mentor-eye.left{left:14px}.mentor-eye.right{right:14px}.mentor-mouth{left:21px;bottom:12px;width:22px}.speech{font-size:.95rem;padding:13px}}
 </style>
 </head>
 <body>
@@ -28,6 +30,7 @@ body{background:#101a23}.page{max-width:1120px}header{background:#ffd01a;color:#
   <nav class="path" aria-label="Путь обучения"><span class="path-label">Твой путь</span><a href="#task" class="node active" id="path1" aria-label="Уровень 1">1</a><span class="connector"></span><a href="#task" class="node locked" id="path2" aria-label="Уровень 2">2</a></nav>
   <p class="task" id="task"><b>Задание:</b> Python-программа открывает отладочный режим до отказа в доступе. Напиши C++-программу, которая выведет тестовый токен, начинающийся с <code>debug-</code>.</p>
   <div class="chips"><span class="chip">Подсказка: текст пишется в кавычках</span><span class="chip">Команда вывода: <code>std::cout</code></span></div>
+  <section class="mentor-chat" aria-label="Подсказки наставника"><div id="mentor-face" class="mentor-face" aria-hidden="true"><i class="mentor-eye left"></i><i class="mentor-eye right"></i><i class="mentor-mouth"></i></div><div class="speech" id="mentor-speech" role="status" aria-live="polite">Привет! Я помогу тебе. Напиши код сам, а если понадобится — посмотри пример.</div></section>
   <section class="terminal">
     <div class="head"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span class="filename">main.cpp</span></div>
     <div class="editorwrap"><textarea id="code" class="editor" spellcheck="false" aria-label="Введи код C++ вручную" placeholder="Напиши код здесь..."></textarea></div>
@@ -59,8 +62,13 @@ function readProgress(){
   } catch(e) { savingAvailable=false; return null; }
 }
 function sample(){return '#include <iostream>\n\nint main() {\n    std::cout << "'+levels[level].token+'";\n    return 0;\n}'}
-function show(t,k){note.textContent=t;note.className='note '+k}
-function refresh(){document.querySelector('#path1').className='node '+(level===0?'active':'');document.querySelector('#path2').className='node '+(level===1?'active':'locked');document.querySelector('#task').textContent=levels[level].task;document.querySelector('#example-code').textContent=sample();code.value='';out.textContent='$ Напиши код и нажми «Запустить».';status.textContent='Жду твой код';note.className='note';box.hidden=true;example.setAttribute('aria-expanded','false');example.textContent='Посмотреть пример';next.hidden=true;completed=false}
+function show(t,k){
+ note.textContent=t;note.className='note '+k;
+ document.querySelector('#mentor-speech').textContent=t;
+ const face=document.querySelector('#mentor-face');
+ face.className='mentor-face'; void face.offsetWidth; face.classList.add(k);
+}
+function refresh(){document.querySelector('#path1').className='node '+(level===0?'active':'');document.querySelector('#path2').className='node '+(level===1?'active':'locked');document.querySelector('#task').textContent=levels[level].task;document.querySelector('#example-code').textContent=sample();code.value='';out.textContent='$ Напиши код и нажми «Запустить».';status.textContent='Жду твой код';note.className='note';box.hidden=true;example.setAttribute('aria-expanded','false');example.textContent='Посмотреть пример';next.hidden=true;completed=false;document.querySelector('#mentor-face').className='mentor-face';document.querySelector('#mentor-speech').textContent='Посмотри на задание и напиши код. Если нужна помощь, открой пример.'}
 example.addEventListener('click',()=>{box.hidden=!box.hidden;example.setAttribute('aria-expanded',String(!box.hidden));example.textContent=box.hidden?'Посмотреть пример':'Скрыть пример'});
 code.addEventListener('paste',e=>{e.preventDefault();show('Чтобы потренироваться, введи код вручную. Пример можно открыть рядом с редактором.','no')});
 code.addEventListener('drop',e=>{e.preventDefault();show('Введите код вручную, не перетаскивая готовый текст.','no')});
@@ -70,7 +78,16 @@ document.querySelector('#run').addEventListener('click',()=>{
  const source=code.value;
  const pattern=/^\s*#\s*include\s*<iostream>\s*int\s+main\s*\(\s*\)\s*\{\s*std\s*::\s*cout\s*<<\s*"([^"\n]*)"\s*;\s*return\s+0\s*;\s*\}\s*$/;
  const match=source.match(pattern);
- if(!match){out.textContent='$ Проверь код: скобки, кавычки и точки с запятой.';status.textContent='Нужна правка';show('Открой пример и сравни его со своим кодом. Пробелы и переносы строк могут отличаться.','no');return}
+ if(!match){
+ out.textContent='$ Проверь код: скобки, кавычки и точки с запятой.';status.textContent='Нужна правка';
+ let hint='Сравни код с примером: проверь фигурные скобки, кавычки и точку с запятой.';
+ if(!/#\s*include\s*<iostream>/.test(source)) hint='Начни программу со строки #include <iostream>. Проверь написание и скобки.';
+ else if(!/int\s+main\s*\(\s*\)/.test(source)) hint='После подключения библиотеки нужна функция int main() со скобками.';
+ else if(!/std\s*::\s*cout/.test(source)) hint='Для вывода текста напиши std::cout, затем два знака <<.';
+ else if(!/"[^"\n]*"/.test(source)) hint='Заключи текст для вывода в двойные кавычки.';
+ else if(!/return\s+0\s*;/.test(source)) hint='В конце функции добавь return 0; и закрывающую фигурную скобку.';
+ show(hint,'no');return
+}
  if(match[1]!==levels[level].token){out.textContent='$ '+match[1]+'\nПроверь текст в кавычках.';status.textContent='Попробуй ещё';show('Текст должен быть: '+levels[level].token,'no');return}
  out.textContent='$ '+match[1]+'\n✓ Задание выполнено!';status.textContent='Уровень пройден';completed=true;show(levels[level].explanation,'ok');
  if(level<levels.length-1)next.hidden=false;else show('Отлично! Оба уровня пройдены.','ok');
