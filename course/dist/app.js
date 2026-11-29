@@ -34,6 +34,11 @@
   const completed = () => lessons.filter(done).length;
   const next = () => lessons.find(l => !done(l)) || lessons[0];
   const pct = (n,d) => Math.round(n / d * 100);
+  const playerLevel = count => 1 + Math.floor(Math.min(count,40) / 5);
+  function levelCard() {
+    const count=completed(), level=playerLevel(count), within=count===40?5:count%5;
+    return `<section class="xp-card" aria-label="Уровень прогресса"><div><span class="xp-label">ТВОЙ УРОВЕНЬ</span><strong class="xp-level">${level}</strong></div><div class="xp-body"><div class="xp-top"><strong>${count===40?'Максимальный уровень!':'Продолжай в том же духе'}</strong><span>${count*100} XP</span></div><div class="xp-bar"><span style="width:${within*20}%"></span></div><small>${count===40?'Все 40 уроков пройдены':within+' из 5 уроков до следующего уровня'}</small></div></section>`;
+  }
   const bookLink = page => `${PDF}#page=${page + 20}`;
   let state = initial();
   function cleanState(raw) {
@@ -98,7 +103,7 @@
     return `<div class="greeting"><div><h1>Привет, Никита <span style="color:var(--yellow)">✦</span></h1><p>Ещё один шаг от «работает» к «понимаю, почему».</p></div><span>ТВОЯ ЛИЧНАЯ ЛАБОРАТОРИЯ</span></div>
     <section class="hero"><div><div class="eyebrow">УЧИСЬ. ЭКСПЕРИМЕНТИРУЙ. ПОНИМАЙ.</div><h2>Посмотри на C++<br><span>изнутри.</span></h2><p>От первой программы до памяти и машинного кода. Короткие уроки, понятные примеры и маленькие открытия каждый день.</p><div class="button-row"><a class="button primary" href="#lesson/${n.id}">${count?'Продолжить обучение':'Начать обучение'} ${icon('arrow')}</a><a class="button ghost" href="#course">Весь курс</a></div><div class="hero-meta"><span>${icon('book')}40 уроков</span><span>${icon('clock')}8–14 мин / урок</span><span>${icon('code')}C++17</span></div></div>
     <div class="code-art" aria-label="Пример указателя C++"><div class="art-window"><div class="window-head"><i></i><i></i><i></i><span>curiosity.cpp</span></div><code class="art-code">${syntax('#include <iostream>\n\nint main() {\n    int curiosity = 42;\n    int* insight = &curiosity;\n\n    std::cout << *insight;\n    return 0;\n}')}</code><div class="art-output">› 42 <span class="muted">&nbsp; // всё начинается с любопытства</span></div></div><div class="memory-float"><div><small>curiosity</small><strong>42</strong></div><span class="address">&amp;curiosity<br>↑ insight</span></div></div></section>
-    <div class="stats"><div class="stat"><span class="stat-icon">${icon('check')}</span><div><strong>${count}<small>/ 40</small></strong><p>Уроков пройдено</p></div></div><div class="stat"><span class="stat-icon">${icon('grid')}</span><div><strong>${modules.filter(m=>members(m.id).every(done)).length}<small>/ 8</small></strong><p>Модулей освоено</p></div></div><div class="stat"><span class="stat-icon">${icon('bookmark')}</span><div><strong>${state.bookmarks.length}</strong><p>В закладках</p></div></div></div>
+    ${levelCard()}<div class="stats"><div class="stat"><span class="stat-icon">${icon('check')}</span><div><strong>${count}<small>/ 40</small></strong><p>Уроков пройдено</p></div></div><div class="stat"><span class="stat-icon">${icon('grid')}</span><div><strong>${modules.filter(m=>members(m.id).every(done)).length}<small>/ 8</small></strong><p>Модулей освоено</p></div></div><div class="stat"><span class="stat-icon">${icon('bookmark')}</span><div><strong>${state.bookmarks.length}</strong><p>В закладках</p></div></div></div>
     <div class="dashboard-grid"><section><div class="section-head"><h2>Твой маршрут</h2><a href="#course" class="text-link">Все модули ↗</a></div>${modules.slice(0,3).map(m=>`<a class="journey" href="#course/${m.id}"><span class="module-icon">${icon(m.icon)}</span><div><h3>${m.title}</h3><p>${m.description}</p></div><small>${members(m.id).filter(done).length}/5 →</small></a>`).join('')}<p class="footer-note">Все темы открыты. Начни с основ или выбери то, что интересно сейчас.</p></section><section><div class="section-head"><h2>Взгляд наставника</h2><span class="tag">Совет</span></div><div class="mentor-card"><div class="mentor-top"><div class="mentor-face ${state.mentor}" role="img" aria-label="Иллюстрация наставника ${mentor.name}"></div><div><h3>${mentor.name}</h3><p>${mentor.role}</p></div></div><p class="mentor-quote">${mentor.tip}</p><a class="button" href="#lab">Открыть лабораторию ${icon('arrow')}</a><div class="mentor-select" aria-label="Выбрать наставника">${Object.entries(mentors).map(([id,m])=>`<button data-mentor="${id}" class="${id===state.mentor?'active':''}">${m.name}</button>`).join('')}</div></div><a href="#book" class="book-strip">${icon('book')}<div><strong>Основано на RE4B</strong><small>Карта книги и маршрут чтения ↗</small></div></a></section></div>`;
   }
   function course() {
@@ -151,7 +156,7 @@
   }
   function progress() {
     const count=completed(), percent=pct(count,40);
-    return `${intro('05 / ТВОЙ ПРОГРЕСС','Понимание складывается из шагов.','Пройденным считается урок, в котором верно решены и вопрос, и практическая задача.')}<section class="progress-hero panel"><div class="ring" style="--percent:${percent}%"><div><strong>${percent}%</strong><small>${count} из 40 уроков</small></div></div><div><h2>${count===40?'Весь маршрут пройден. Отличная работа.':count?'Продолжай с того, где остановился.':'Первая понятная программа — уже начало.'}</h2><p>Прогресс, закладки, заметки и черновики хранятся в этом браузере. Экспортируй их для переноса или резервной копии.</p><div class="button-row"><a class="button primary" href="#lesson/${next().id}">К следующему уроку ${icon('arrow')}</a><button class="button" data-export>Экспорт</button><button class="button ghost" data-import>Импорт</button><input id="import-file" type="file" accept="application/json,.json" hidden></div><p class="footer-note">Импорт объединяет пройденные уроки и закладки. Заметки и черновики из файла заменят совпадающие записи.</p></div></section><section class="panel progress-bars">${modules.map(m=>{const all=members(m.id),n=all.filter(done).length;return `<div><div class="progress-label"><a href="#course/${m.id}">${m.id+1}. ${m.title}</a><span>${n} / ${all.length}</span></div><div class="bar"><div style="width:${pct(n,all.length)}%"></div></div></div>`;}).join('')}</section>`;
+    return `${intro('05 / ТВОЙ ПРОГРЕСС','Понимание складывается из шагов.','Пройденным считается урок, в котором верно решены и вопрос, и практическая задача.')}<section class="progress-hero panel"><div class="ring" style="--percent:${percent}%"><div><strong>${percent}%</strong><small>${count} из 40 уроков</small></div></div><div><h2>${count===40?'Весь маршрут пройден. Отличная работа.':count?'Продолжай с того, где остановился.':'Первая понятная программа — уже начало.'}</h2><p>Прогресс, закладки, заметки и черновики хранятся в этом браузере. Экспортируй их для переноса или резервной копии.</p><div class="button-row"><a class="button primary" href="#lesson/${next().id}">К следующему уроку ${icon('arrow')}</a><button class="button" data-export>Экспорт</button><button class="button ghost" data-import>Импорт</button><input id="import-file" type="file" accept="application/json,.json" hidden></div><p class="footer-note">Импорт объединяет пройденные уроки и закладки. Заметки и черновики из файла заменят совпадающие записи.</p></div></section>${levelCard()}<section class="panel progress-bars">${modules.map(m=>{const all=members(m.id),n=all.filter(done).length;return `<div><div class="progress-label"><a href="#course/${m.id}">${m.id+1}. ${m.title}</a><span>${n} / ${all.length}</span></div><div class="bar"><div style="width:${pct(n,all.length)}%"></div></div></div>`;}).join('')}</section>`;
   }
   function notes() {
     const ids=lessons.filter(l=>Object.hasOwn(state.notes,l.id));
@@ -175,6 +180,26 @@
     $('#sidebar').classList.remove('open'); $('#menu').setAttribute('aria-expanded','false');
     if($('#search-dialog').open) $('#search-dialog').close();
     window.scrollTo(0,0);
+  }
+  function celebrateCompletion(lesson, oldCount) {
+    const count=completed();
+    if(count<=oldCount)return;
+    const previousLevel=playerLevel(oldCount), level=playerLevel(count);
+    const dialog=document.createElement('dialog');
+    dialog.className='completion-dialog';
+    dialog.setAttribute('aria-labelledby','celebration-title');
+    const pieces=Array.from({length:18},(_,i)=>'<i style="--i:'+i+'"></i>').join('');
+    dialog.innerHTML='<div class="celebration-confetti" aria-hidden="true">'+pieces+'</div><div class="completion-star" aria-hidden="true">★</div><div class="completion-kicker">УРОК ПРОЙДЕН</div><h2 id="celebration-title"></h2><p class="completion-xp">+100 XP</p><p class="completion-level"></p><div class="completion-actions"><a class="button primary completion-next">Следующий урок</a><button class="button ghost completion-close" type="button">Остаться</button></div>';
+    dialog.querySelector('h2').textContent=lesson.title;
+    dialog.querySelector('.completion-level').textContent=level>previousLevel?'Новый уровень: '+level+'!':'Уровень '+level+' · '+(count%5)+' из 5 уроков до следующего';
+    const nextLink=dialog.querySelector('.completion-next');
+    nextLink.href=lesson.number<lessons.length?'#lesson/l'+String(lesson.number+1).padStart(2,'0'):'#progress';
+    nextLink.textContent=lesson.number<lessons.length?'Следующий урок':'Мой прогресс';
+    document.body.appendChild(dialog);
+    dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+    dialog.querySelector('.completion-close').addEventListener('click',()=>dialog.close());
+    nextLink.addEventListener('click',()=>dialog.close());
+    dialog.showModal();
   }
   function updateLessonStatus() {
     if($('#lesson-status')) $('#lesson-status').textContent=done(current)?'Пройден':'В процессе';
@@ -257,7 +282,7 @@
   for(const type of ['paste','drop']) $('#content').addEventListener(type,e=>{if(e.target.id==='practice-code'){e.preventDefault();const fb=$('#answer-feedback');fb.hidden=false;fb.className='feedback wrong';fb.textContent='Для тренировки введи код вручную. Пример можно открыть для просмотра.'}});
   $('#content').addEventListener('submit',e=>{
     if(e.target.id!=='answer-form')return;e.preventDefault();
-    const val=$('#practice-code').value, result=compareProgram(val,current);
+    const oldCount=completed(), val=$('#practice-code').value, result=compareProgram(val,current);
     state.practiceDrafts[current.id]=val;
     if(result.ok) state.practice[current.id]=true;
     save();const fb=$('#answer-feedback');fb.hidden=false;fb.className='feedback '+(result.ok?'correct':'wrong');
@@ -265,7 +290,7 @@
     const output=$('#practice-output');output.hidden=!result.ok;
     if(result.ok) output.textContent='Ожидаемый вывод примера:\n'+current.output;
     const nextButton=$('#practice-next');if(nextButton)nextButton.hidden=!done(current);
-    updateLessonStatus();
+    updateLessonStatus();celebrateCompletion(current,oldCount);
   });
   $('#content').addEventListener('click',e=>{
     const el=e.target.closest('button');if(!el)return;
@@ -277,13 +302,13 @@
     if(Object.hasOwn(el.dataset,'exampleToggle')) {const pane=$('#practice-example');pane.hidden=!pane.hidden;el.setAttribute('aria-expanded',String(!pane.hidden));el.textContent=pane.hidden?'Посмотреть пример':'Скрыть пример';}
     if(Object.hasOwn(el.dataset,'hint')) $('#hint').hidden=!$('#hint').hidden;
     if(Object.hasOwn(el.dataset,'quiz')) {
-      const answer=Number(el.dataset.quiz), ok=answer===current.quiz.answer;
+      const oldCount=completed(), answer=Number(el.dataset.quiz), ok=answer===current.quiz.answer;
       if(ok) state.quiz[current.id]=true;
       document.querySelectorAll('[data-quiz]').forEach(b=>b.classList.remove('correct','wrong'));
       el.classList.add(ok?'correct':'wrong');
       const fb=$('#quiz-feedback');fb.hidden=false;fb.className='feedback '+(ok?'correct':'wrong');
       fb.textContent=ok?'✓ Верно. '+current.quiz.explanation:'Попробуй ещё раз. '+current.quiz.explanation;
-      save();updateLessonStatus();const nextButton=$('#practice-next');if(nextButton)nextButton.hidden=!done(current);
+      save();updateLessonStatus();const nextButton=$('#practice-next');if(nextButton)nextButton.hidden=!done(current);celebrateCompletion(current,oldCount);
     }
     if(el.dataset.copy) copy(el.dataset.copy==='editor'?$('#editor').value:current.code);
     if(el.dataset.download) download(current.id+'.cpp',el.dataset.download==='editor'?$('#editor').value:current.code);
