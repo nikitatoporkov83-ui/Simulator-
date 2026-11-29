@@ -35,6 +35,11 @@
   const next = () => lessons.find(l => !done(l)) || lessons[0];
   const pct = (n,d) => Math.round(n / d * 100);
   const playerLevel = count => 1 + Math.floor(Math.min(count,40) / 5);
+  const rewardMilestones=[{n:1,name:'Первый шаг',tone:'bronze'},{n:5,name:'Первые победы',tone:'silver'},{n:10,name:'Уверенный старт',tone:'gold'},{n:20,name:'На полпути',tone:'blue'},{n:30,name:'Мастер практики',tone:'purple'},{n:40,name:'Весь курс',tone:'gold'}];
+  function rewardsCard(){
+    const count=completed();
+    return `<section class="reward-section" aria-labelledby="rewards-title"><div class="reward-heading"><div><span class="xp-label">ТВОИ ДОСТИЖЕНИЯ</span><h2 id="rewards-title">Коллекция наград</h2></div><small>Открыто ${rewardMilestones.filter(m=>count>=m.n).length} из ${rewardMilestones.length}</small></div><div class="reward-grid">${rewardMilestones.map(m=>{const unlocked=count>=m.n;return `<div class="reward-item"><div class="reward-medal ${unlocked?m.tone:'locked'}" role="img" aria-label="${unlocked?'Открыта':'Закрыта'}: ${m.name}, ${m.n} уроков"><span>${m.n}</span>${unlocked?'':'<b class="reward-lock" aria-hidden="true">🔒</b>'}</div><strong>${m.name}</strong><small>${unlocked?'Получена':'Пройди '+m.n+' уроков'}</small></div>`}).join('')}</div></section>`;
+  }
   function levelCard() {
     const count=completed(), level=playerLevel(count), within=count===40?5:count%5;
     return `<section class="xp-card" aria-label="Уровень прогресса"><div><span class="xp-label">ТВОЙ УРОВЕНЬ</span><strong class="xp-level">${level}</strong></div><div class="xp-body"><div class="xp-top"><strong>${count===40?'Максимальный уровень!':'Продолжай в том же духе'}</strong><span>${count*100} XP</span></div><div class="xp-bar"><span style="width:${within*20}%"></span></div><small>${count===40?'Все 40 уроков пройдены':within+' из 5 уроков до следующего уровня'}</small></div></section>`;
@@ -156,7 +161,7 @@
   }
   function progress() {
     const count=completed(), percent=pct(count,40);
-    return `${intro('05 / ТВОЙ ПРОГРЕСС','Понимание складывается из шагов.','Пройденным считается урок, в котором верно решены и вопрос, и практическая задача.')}<section class="progress-hero panel"><div class="ring" style="--percent:${percent}%"><div><strong>${percent}%</strong><small>${count} из 40 уроков</small></div></div><div><h2>${count===40?'Весь маршрут пройден. Отличная работа.':count?'Продолжай с того, где остановился.':'Первая понятная программа — уже начало.'}</h2><p>Прогресс, закладки, заметки и черновики хранятся в этом браузере. Экспортируй их для переноса или резервной копии.</p><div class="button-row"><a class="button primary" href="#lesson/${next().id}">К следующему уроку ${icon('arrow')}</a><button class="button" data-export>Экспорт</button><button class="button ghost" data-import>Импорт</button><input id="import-file" type="file" accept="application/json,.json" hidden></div><p class="footer-note">Импорт объединяет пройденные уроки и закладки. Заметки и черновики из файла заменят совпадающие записи.</p></div></section>${levelCard()}<section class="panel progress-bars">${modules.map(m=>{const all=members(m.id),n=all.filter(done).length;return `<div><div class="progress-label"><a href="#course/${m.id}">${m.id+1}. ${m.title}</a><span>${n} / ${all.length}</span></div><div class="bar"><div style="width:${pct(n,all.length)}%"></div></div></div>`;}).join('')}</section>`;
+    return `${intro('05 / ТВОЙ ПРОГРЕСС','Понимание складывается из шагов.','Пройденным считается урок, в котором верно решены и вопрос, и практическая задача.')}<section class="progress-hero panel"><div class="ring" style="--percent:${percent}%"><div><strong>${percent}%</strong><small>${count} из 40 уроков</small></div></div><div><h2>${count===40?'Весь маршрут пройден. Отличная работа.':count?'Продолжай с того, где остановился.':'Первая понятная программа — уже начало.'}</h2><p>Прогресс, закладки, заметки и черновики хранятся в этом браузере. Экспортируй их для переноса или резервной копии.</p><div class="button-row"><a class="button primary" href="#lesson/${next().id}">К следующему уроку ${icon('arrow')}</a><button class="button" data-export>Экспорт</button><button class="button ghost" data-import>Импорт</button><input id="import-file" type="file" accept="application/json,.json" hidden></div><p class="footer-note">Импорт объединяет пройденные уроки и закладки. Заметки и черновики из файла заменят совпадающие записи.</p></div></section>${levelCard()}${rewardsCard()}<section class="panel progress-bars">${modules.map(m=>{const all=members(m.id),n=all.filter(done).length;return `<div><div class="progress-label"><a href="#course/${m.id}">${m.id+1}. ${m.title}</a><span>${n} / ${all.length}</span></div><div class="bar"><div style="width:${pct(n,all.length)}%"></div></div></div>`;}).join('')}</section>`;
   }
   function notes() {
     const ids=lessons.filter(l=>Object.hasOwn(state.notes,l.id));
@@ -184,14 +189,15 @@
   function celebrateCompletion(lesson, oldCount) {
     const count=completed();
     if(count<=oldCount)return;
-    const previousLevel=playerLevel(oldCount), level=playerLevel(count);
+    const previousLevel=playerLevel(oldCount), level=playerLevel(count), reward=rewardMilestones.find(m=>m.n>oldCount&&m.n<=count);
     const dialog=document.createElement('dialog');
     dialog.className='completion-dialog';
     dialog.setAttribute('aria-labelledby','celebration-title');
     const pieces=Array.from({length:18},(_,i)=>'<i style="--i:'+i+'"></i>').join('');
-    dialog.innerHTML='<div class="celebration-confetti" aria-hidden="true">'+pieces+'</div><div class="completion-star" aria-hidden="true">★</div><div class="completion-kicker">УРОК ПРОЙДЕН</div><h2 id="celebration-title"></h2><p class="completion-xp">+100 XP</p><p class="completion-level"></p><div class="completion-actions"><a class="button primary completion-next">Следующий урок</a><button class="button ghost completion-close" type="button">Остаться</button></div>';
+    dialog.innerHTML='<div class="celebration-confetti" aria-hidden="true">'+pieces+'</div><div class="completion-star" aria-hidden="true">★</div><div class="completion-kicker">УРОК ПРОЙДЕН</div><h2 id="celebration-title"></h2><p class="completion-xp">+100 XP</p><p class="completion-level"></p><p class="completion-reward" hidden></p><div class="completion-actions"><a class="button primary completion-next">Следующий урок</a><button class="button ghost completion-close" type="button">Остаться</button></div>';
     dialog.querySelector('h2').textContent=lesson.title;
     dialog.querySelector('.completion-level').textContent=level>previousLevel?'Новый уровень: '+level+'!':'Уровень '+level+' · '+(count%5)+' из 5 уроков до следующего';
+    if(reward){const notice=dialog.querySelector('.completion-reward');notice.hidden=false;notice.textContent='Новая награда: '+reward.name+' · '+reward.n+' уроков';}
     const nextLink=dialog.querySelector('.completion-next');
     nextLink.href=lesson.number<lessons.length?'#lesson/l'+String(lesson.number+1).padStart(2,'0'):'#progress';
     nextLink.textContent=lesson.number<lessons.length?'Следующий урок':'Мой прогресс';
