@@ -7,7 +7,7 @@
   const KEY = 'simulator-cpp-course-v2' + (new URLSearchParams(location.search).has('qa') ? '-qa' : '');
   const $ = s => document.querySelector(s);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const initial = () => ({version:2,last:'l01',quiz:{},practice:{},answers:{},notes:{},bookmarks:[],drafts:{},mentor:'ada'});
+  const initial = () => ({version:2,last:'l01',quiz:{},practice:{},answers:{},notes:{},bookmarks:[],drafts:{},practiceDrafts:{},mentor:'ada'});
   const icons = {
     home:'M3 10 12 3l9 7v10H3Z M9 20v-7h6v7',
     book:'M12 5v16 M12 5C8 2 4 3 2 4v15c4-1 7-1 10 2 3-3 6-3 10-2V4c-4-1-7-2-10 1Z',
@@ -41,7 +41,7 @@
     const out = initial();
     if (typeof raw.last === 'string' && byId[raw.last]) out.last = raw.last;
     if (['ada','gabe','steve'].includes(raw.mentor)) out.mentor = raw.mentor;
-    for (const k of ['quiz','practice','answers','notes','drafts']) {
+    for (const k of ['quiz','practice','answers','notes','drafts','practiceDrafts']) {
       if (!raw[k] || typeof raw[k] !== 'object' || Array.isArray(raw[k])) continue;
       for (const l of lessons) {
         const v = raw[k][l.id];
@@ -120,7 +120,8 @@
   function lessonBody(l) {
     if (lessonTab==='theory') return `<div class="prose">${l.theory.map(p=>`<p>${esc(p)}</p>`).join('')}</div><div class="callout">Читай исходник как эксперимент: что программа получает, какие данные меняет и что выводит?</div><button class="button primary" data-tab="example">Перейти к примеру ${icon('arrow')}</button>`;
     if (lessonTab==='example') return `<p>${esc(l.description)} Сначала попробуй предсказать вывод.</p>${codeBlock(l.code,`<button class="icon-btn" data-copy="example" aria-label="Скопировать пример">${icon('copy')}</button><button class="icon-btn" data-download="example" aria-label="Скачать пример">${icon('download')}</button>`)}${l.stdin?`<p class="small">Ввод для этого примера: <code>${esc(l.stdin.trimEnd())}</code></p>`:''}<div class="button-row"><button class="button primary" data-show-output>Показать вывод</button><a class="button ghost" href="#practice/${l.id}">Изменить в редакторе</a></div><div id="example-output" class="code-output" hidden><small>ПРОВЕРЕННЫЙ ВЫВОД ПРИМЕРА</small><pre>${esc(l.output)}</pre></div><p class="footer-note">Вывод заранее проверен компилятором. Эта кнопка не запускает произвольный C++ в браузере.</p><button class="button" data-tab="check">Проверить понимание ${icon('arrow')}</button>`;
-    return `<p>Два коротких шага: объясни идею и дополни код. Урок засчитывается после обоих.</p><section class="quiz-box"><div class="eyebrow">01 / ПОНИМАНИЕ</div><h3>${esc(l.quiz.question)}</h3><div class="quiz-options">${l.quiz.options.map((o,i)=>`<button class="quiz-option ${state.quiz[l.id]&&i===l.quiz.answer?'correct':''}" data-quiz="${i}"><small>${String.fromCharCode(65+i)}</small><span>${esc(o)}</span></button>`).join('')}</div><div id="quiz-feedback" class="feedback correct" ${state.quiz[l.id]?'':'hidden'}>${state.quiz[l.id]?'✓ Уже пройдено. '+esc(l.quiz.explanation):''}</div></section><section class="practice-box"><div class="eyebrow">02 / ПРАКТИКА</div><h3>${esc(l.task)}</h3>${codeBlock(l.template)}<form id="answer-form" class="answer-form"><input id="answer" class="field" aria-label="Код вместо TODO" placeholder="Вставь фрагмент вместо /* TODO */" value="${esc(state.answers[l.id]||'')}" autocomplete="off" spellcheck="false"><button class="button primary" type="submit">Проверить</button><button class="button ghost" type="button" data-hint>Подсказка</button></form><p class="hint" id="hint" hidden>${esc(l.hint)}</p><p class="small muted">Проверяется учебный фрагмент и предусмотренные варианты ответа. Это не компиляция программы.</p><div id="answer-feedback" class="feedback correct" ${state.practice[l.id]?'':'hidden'}>${state.practice[l.id]?'✓ Задание уже выполнено. Можно повторить.':''}</div></section>`;
+    return `<p>Два шага: ответь на вопрос, затем напиши программу самостоятельно. Урок засчитывается после обоих.</p><section class="quiz-box"><div class="eyebrow">01 / ПОНИМАНИЕ</div><h3>${esc(l.quiz.question)}</h3><div class="quiz-options">${l.quiz.options.map((o,i)=>`<button class="quiz-option ${state.quiz[l.id]&&i===l.quiz.answer?'correct':''}" data-quiz="${i}"><small>${String.fromCharCode(65+i)}</small><span>${esc(o)}</span></button>`).join('')}</div><div id="quiz-feedback" class="feedback correct" ${state.quiz[l.id]?'':'hidden'}>${state.quiz[l.id]?'✓ Уже пройдено. '+esc(l.quiz.explanation):''}</div></section><section class="practice-box"><div class="eyebrow">02 / ПРАКТИКА</div><h3>${esc(l.task)}</h3><p>Напиши полную программу. Если забудешь, открой пример — он не вставит код в редактор.</p><form id="answer-form"><div class="code-panel"><div class="code-toolbar"><span>main.cpp / C++17</span></div><textarea id="practice-code" class="editor" aria-label="Напиши программу C++" placeholder="Напиши программу здесь…" spellcheck="false">${esc(state.practiceDrafts[l.id]||'')}</textarea></div><div class="button-row"><button class="button primary" type="submit">Проверить код</button><button class="button ghost" type="button" data-example-toggle aria-expanded="false">Посмотреть пример</button><button class="button ghost" type="button" data-hint>Подсказка</button></div></form><div id="practice-example" hidden><p class="small">Пример только для просмотра</p>${codeBlock(l.code)}</div><p class="hint" id="hint" hidden>${esc(l.hint)}</p><div id="answer-feedback" class="feedback correct" role="status" aria-live="polite" ${state.practice[l.id]?'':'hidden'}>${state.practice[l.id]?'✓ Задание уже выполнено. Можно повторить.':''}</div><div id="practice-output" class="code-output" hidden></div><a id="practice-next" class="button primary" href="${l.number<40?'#lesson/l'+String(l.number+1).padStart(2,'0'):'#progress'}" ${done(l)?'':'hidden'}>${l.number<40?'Следующий урок':'Мой прогресс'}</a><p class="small muted">Учебная проверка сравнивает программу с примером и допустимыми вариантами. Это не компиляция C++; другие правильные решения могут не совпасть.</p></section>`;
+
   }
   function editorPage() {
     const l=current||byId[state.last];
@@ -193,12 +194,13 @@
   document.addEventListener('keydown',e=>{
     if(e.key==='/'&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)&&!e.ctrlKey&&!e.metaKey) {e.preventDefault();openSearch();}
     if(e.key==='Escape') {$('#sidebar').classList.remove('open');$('#menu').setAttribute('aria-expanded','false');}
+    if(e.key==='Tab'&&e.target.id==='practice-code') {e.preventDefault();const el=e.target;el.setRangeText('    ',el.selectionStart,el.selectionEnd,'end');state.practiceDrafts[current.id]=el.value;save();}
     if(e.key==='Tab'&&e.target.id==='editor') {e.preventDefault();const el=e.target;el.setRangeText('    ',el.selectionStart,el.selectionEnd,'end');state.drafts[current.id]=el.value;save();}
   });
   $('#content').addEventListener('input',e=>{
     const el=e.target;
     if(el.id==='course-search') {query=el.value;$('#course-list').innerHTML=courseCards();}
-    if(el.id==='answer') {state.answers[current.id]=el.value;save();}
+    if(el.id==='practice-code') {state.practiceDrafts[current.id]=el.value;save();}
     if(el.dataset.note) {state.notes[el.dataset.note]=el.value;const ok=save();const status=el.nextElementSibling;if(status?.classList.contains('save-status')) status.textContent=ok?'Сохранено в этом браузере':'Не удалось сохранить';}
     if(el.id==='editor') {state.drafts[current.id]=el.value;$('#draft-status').textContent=save()?'Черновик сохранён':'Не удалось сохранить';}
     if(el.id==='pointer-range') {pointerValue=Number(el.value);$('#pointer-number').textContent=pointerValue;$('#memory-value').textContent=pointerValue;$('#pointer-code').innerHTML=pointerCode();}
@@ -215,14 +217,36 @@
       } catch(err) {toast(err.message==='Нужен файл прогресса Simulator версии 2.'?err.message:'Не удалось прочитать файл прогресса. Проверь формат JSON и размер.');}
     }
   });
+  function cppTokens(source) {
+    const pattern=/(?:\/\/[^\n]*|\/\*[\s\S]*?\*\/)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[A-Za-z_]\w*|\d+(?:\.\d+)?|::|->|\+\+|--|>=|<=|==|!=|&&|\|\||<<|>>|\+=|-=|\*=|\/=|[^\s])/g;
+    const result=[]; let match;
+    while((match=pattern.exec(source))) if(match[1]) result.push({value:match[1],line:source.slice(0,match.index).split('\n').length});
+    return result;
+  }
+  function compareProgram(text, lesson) {
+    const actual=cppTokens(text), choices=[lesson.solution,...(lesson.aliases||[])].map(solution=>cppTokens(lesson.template.replace('/* TODO */',solution)));
+    const exact=choices.some(expected=>actual.length===expected.length&&actual.every((token,i)=>token.value===expected[i].value));
+    if(exact) return {ok:true};
+    let expected=choices[0], prefix=-1;
+    for(const choice of choices){let n=0;while(n<actual.length&&n<choice.length&&actual[n].value===choice[n].value)n++;if(n>prefix){prefix=n;expected=choice}}
+    const got=actual[prefix], want=expected[prefix];
+    if(!actual.length)return {ok:false,message:'Поле пустое. Начни вводить программу; пример можно открыть кнопкой.'};
+    if(!got)return {ok:false,message:'Код обрывается раньше примера. Проверь конец программы и закрывающие скобки.'};
+    if(!want)return {ok:false,message:'После ожидаемого конца программы есть лишний код. Проверь строку '+got.line+'.'};
+    const friendly=want.value===';'?'точку с запятой «;»':want.value==='}'?'закрывающую фигурную скобку «}»':want.value==='{'?'открывающую фигурную скобку «{»':'элемент «'+want.value+'»';
+    return {ok:false,message:'Первое отличие от примера — строка '+got.line+'. Проверь '+friendly+'.'};
+  }
+  for(const type of ['paste','drop']) $('#content').addEventListener(type,e=>{if(e.target.id==='practice-code'){e.preventDefault();const fb=$('#answer-feedback');fb.hidden=false;fb.className='feedback wrong';fb.textContent='Для тренировки введи код вручную. Пример можно открыть для просмотра.'}});
   $('#content').addEventListener('submit',e=>{
     if(e.target.id!=='answer-form')return;e.preventDefault();
-    const val=$('#answer').value.trim(), normalize=s=>JSON.stringify(s.match(/[a-zA-Z_]\w*|\d+(?:\.\d+)?|::|->|\+\+|--|>=|<=|==|!=|&&|\|\||<<|>>|\+=|-=|\*=|\/=|[^\s]/g)||[]);
-    const ok=[current.solution,...(current.aliases||[])].some(v=>normalize(v)===normalize(val));
-    state.answers[current.id]=val;
-    if(ok) state.practice[current.id]=true;
-    save();const fb=$('#answer-feedback');fb.hidden=false;fb.className='feedback '+(ok?'correct':'wrong');
-    fb.textContent=ok?'✓ Верно. '+(state.quiz[current.id]?'Урок пройден.':'Теперь ответь на вопрос выше.'):'Пока не совпадает с ожидаемым фрагментом. Проверь условие или открой подсказку.';
+    const val=$('#practice-code').value, result=compareProgram(val,current);
+    state.practiceDrafts[current.id]=val;
+    if(result.ok) state.practice[current.id]=true;
+    save();const fb=$('#answer-feedback');fb.hidden=false;fb.className='feedback '+(result.ok?'correct':'wrong');
+    fb.textContent=result.ok?'✓ Программа совпадает с учебным решением. '+(state.quiz[current.id]?'Урок пройден.':'Теперь ответь на вопрос выше.'):result.message;
+    const output=$('#practice-output');output.hidden=!result.ok;
+    if(result.ok) output.textContent='Ожидаемый вывод примера:\n'+current.output;
+    const nextButton=$('#practice-next');if(nextButton)nextButton.hidden=!done(current);
     updateLessonStatus();
   });
   $('#content').addEventListener('click',e=>{
@@ -232,6 +256,7 @@
     if(el.dataset.tab) {lessonTab=el.dataset.tab;render();}
     if(el.dataset.bookmark) {const id=el.dataset.bookmark;state.bookmarks=state.bookmarks.includes(id)?state.bookmarks.filter(x=>x!==id):[...state.bookmarks,id];save();el.classList.toggle('active',state.bookmarks.includes(id));el.setAttribute('aria-label',state.bookmarks.includes(id)?'Убрать закладку':'Добавить закладку');toast(state.bookmarks.includes(id)?'Урок в закладках':'Закладка убрана');}
     if(Object.hasOwn(el.dataset,'showOutput')) $('#example-output').hidden=false;
+    if(Object.hasOwn(el.dataset,'exampleToggle')) {const pane=$('#practice-example');pane.hidden=!pane.hidden;el.setAttribute('aria-expanded',String(!pane.hidden));el.textContent=pane.hidden?'Посмотреть пример':'Скрыть пример';}
     if(Object.hasOwn(el.dataset,'hint')) $('#hint').hidden=!$('#hint').hidden;
     if(Object.hasOwn(el.dataset,'quiz')) {
       const answer=Number(el.dataset.quiz), ok=answer===current.quiz.answer;
@@ -240,7 +265,7 @@
       el.classList.add(ok?'correct':'wrong');
       const fb=$('#quiz-feedback');fb.hidden=false;fb.className='feedback '+(ok?'correct':'wrong');
       fb.textContent=ok?'✓ Верно. '+current.quiz.explanation:'Попробуй ещё раз. '+current.quiz.explanation;
-      save();updateLessonStatus();
+      save();updateLessonStatus();const nextButton=$('#practice-next');if(nextButton)nextButton.hidden=!done(current);
     }
     if(el.dataset.copy) copy(el.dataset.copy==='editor'?$('#editor').value:current.code);
     if(el.dataset.download) download(current.id+'.cpp',el.dataset.download==='editor'?$('#editor').value:current.code);
