@@ -41,6 +41,19 @@ const levels=[
  {task:'Уровень 2: напиши программу, которая выводит LAB-742 — код из диагностической подсказки.', token:'LAB-742', explanation:'Теперь ты умеешь выводить другой текст. В реальной программе секреты нельзя показывать в подсказках.'}
 ];
 let level=0, completed=false;
+const storageKey='simulator-progress-v1';
+let savingAvailable=true;
+function saveProgress(){
+  try { localStorage.setItem(storageKey,JSON.stringify({level,code:code.value,completed})); }
+  catch(e) { savingAvailable=false; status.textContent='Не удалось сохранить: проверь настройки браузера'; }
+}
+function readProgress(){
+  try {
+    const p=JSON.parse(localStorage.getItem(storageKey));
+    if(!p || !Number.isInteger(p.level) || p.level<0 || p.level>=levels.length || typeof p.code!=='string') return null;
+    return p;
+  } catch(e) { savingAvailable=false; return null; }
+}
 function sample(){return '#include <iostream>\n\nint main() {\n    std::cout << "'+levels[level].token+'";\n    return 0;\n}'}
 function show(t,k){note.textContent=t;note.className='note '+k}
 function refresh(){document.querySelector('#task').textContent=levels[level].task;document.querySelector('#example-code').textContent=sample();code.value='';out.textContent='$ Напиши код и нажми «Запустить».';status.textContent='Жду твой код';note.className='note';box.hidden=true;example.setAttribute('aria-expanded','false');example.textContent='Посмотреть пример';next.hidden=true;completed=false}
@@ -48,7 +61,7 @@ example.addEventListener('click',()=>{box.hidden=!box.hidden;example.setAttribut
 code.addEventListener('paste',e=>{e.preventDefault();show('Чтобы потренироваться, введи код вручную. Пример можно открыть рядом с редактором.','no')});
 code.addEventListener('drop',e=>{e.preventDefault();show('Введите код вручную, не перетаскивая готовый текст.','no')});
 code.addEventListener('beforeinput',e=>{if(['insertFromPaste','insertFromDrop','insertReplacementText'].includes(e.inputType)){e.preventDefault();show('Попробуй ввести код вручную.','no')}});
-code.addEventListener('input',()=>{if(completed){completed=false;next.hidden=true;status.textContent='Код изменён — проверь его снова'}});
+code.addEventListener('input',()=>{if(completed){completed=false;next.hidden=true;status.textContent='Код изменён — проверь его снова'}saveProgress()});
 document.querySelector('#run').addEventListener('click',()=>{
  const source=code.value;
  const pattern=/^\s*#\s*include\s*<iostream>\s*int\s+main\s*\(\s*\)\s*\{\s*std\s*::\s*cout\s*<<\s*"([^"\n]*)"\s*;\s*return\s+0\s*;\s*\}\s*$/;
@@ -57,10 +70,19 @@ document.querySelector('#run').addEventListener('click',()=>{
  if(match[1]!==levels[level].token){out.textContent='$ '+match[1]+'\nПроверь текст в кавычках.';status.textContent='Попробуй ещё';show('Текст должен быть: '+levels[level].token,'no');return}
  out.textContent='$ '+match[1]+'\n✓ Задание выполнено!';status.textContent='Уровень пройден';completed=true;show(levels[level].explanation,'ok');
  if(level<levels.length-1)next.hidden=false;else show('Отлично! Оба уровня пройдены.','ok');
+ saveProgress();
 });
-next.addEventListener('click',()=>{if(completed&&level<levels.length-1){level++;refresh();code.focus()}});
+next.addEventListener('click',()=>{if(completed&&level<levels.length-1){level++;refresh();saveProgress();code.focus()}});
 code.addEventListener('keydown',e=>{if(e.key==='Tab'){e.preventDefault();const p=code.selectionStart;code.setRangeText('    ',p,code.selectionEnd,'end');code.dispatchEvent(new Event('input',{bubbles:true}))}});
+const saved=readProgress();
+if(saved) level=saved.level;
 refresh();
+if(saved){
+  code.value=saved.code;
+  if(saved.completed === true) document.querySelector('#run').click();
+  else status.textContent='Прогресс восстановлен';
+}
+if(!savingAvailable) status.textContent='Сохранение недоступно в этом браузере';
 </script>
 </body>
 </html>
