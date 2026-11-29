@@ -1,0 +1,24 @@
+{
+  "cpp_examples": {
+    "passed": 40,
+    "total": 40,
+    "warnings": 0,
+    "compiler_flags": "-std=c++17 -Wall -Wextra -Wpedantic"
+  },
+  "browser_checks": [
+    "desktop dashboard",
+    "quiz: wrong and correct answers",
+    "fragment: wrong and correct answers",
+    "completion and notes persisted after reload",
+    "pointer value 42 to 73",
+    "bits: 42 to 43, 0x2B",
+    "stack final result 11",
+    "390px mobile layout and navigation",
+    "course search unique_ptr",
+    "example output",
+    "editor draft persisted after reload",
+    "clipboard copy matches code"
+  ],
+  "repository_mutations": false,
+  "arbitrary_cpp_execution_in_browser": false
+}

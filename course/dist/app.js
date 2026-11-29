@@ -1,0 +1,258 @@
+/* Simulator: buildless, offline-first C++ learning interface. */
+(() => {
+  'use strict';
+  const { modules, lessons } = window.COURSE;
+  const byId = Object.assign(Object.create(null), Object.fromEntries(lessons.map(l => [l.id, l])));
+  const PDF = 'https://linux-doc.ru/programming/assembler/book/RE4B-RU.pdf';
+  const KEY = 'simulator-cpp-course-v2' + (new URLSearchParams(location.search).has('qa') ? '-qa' : '');
+  const $ = s => document.querySelector(s);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const initial = () => ({version:2,last:'l01',quiz:{},practice:{},answers:{},notes:{},bookmarks:[],drafts:{},mentor:'ada'});
+  const icons = {
+    home:'M3 10 12 3l9 7v10H3Z M9 20v-7h6v7',
+    book:'M12 5v16 M12 5C8 2 4 3 2 4v15c4-1 7-1 10 2 3-3 6-3 10-2V4c-4-1-7-2-10 1Z',
+    code:'m8 7-5 5 5 5 m8-10 5 5-5 5 M14 4l-4 16',
+    branch:'M6 3v13a4 4 0 0 0 8 0V7 M11 10l3-3 3 3 M3 6h6',
+    grid:'M3 3h7v7H3Z M14 3h7v7h-7Z M3 14h7v7H3Z M14 14h7v7h-7Z',
+    memory:'M6 6h12v12H6Z M9 9h6v6H9Z M9 2v4 M15 2v4 M9 18v4 M15 18v4 M2 9h4 M2 15h4 M18 9h4 M18 15h4',
+    cube:'m12 2 9 5v10l-9 5-9-5V7Z M3 7l9 5 9-5 M12 12v10',
+    spark:'m13 2-9 12h7l-1 8 10-13h-8Z',
+    scan:'M8 3H3v5 M16 3h5v5 M3 16v5h5 M21 16v5h-5 M7 9h10 M7 15h10 M9 12h6',
+    flask:'M9 2h6 M10 2v7L4 19q-1 3 2 3h12q3 0 2-3L14 9V2 M7 16h10',
+    chart:'M4 3v18h18 M8 16v-4 M13 16V8 M18 16V4',
+    note:'M5 3h14v18H5Z M8 7h8 M8 11h8 M8 15h5',
+    arrow:'M4 12h16 m-6-6 6 6-6 6',
+    clock:'M12 8v5l3 2 M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20',
+    check:'m5 12 4 4L19 6',
+    bookmark:'M6 3h12v19l-6-4-6 4Z',
+    copy:'M9 9h12v12H9Z M15 5V3H3v12h2',
+    download:'M12 3v12 m-5-5 5 5 5-5 M4 17v4h16v-4'
+  };
+  const icon = name => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icons[name] || icons.code}"/></svg>`;
+  const done = l => !!(state.quiz[l.id] && state.practice[l.id]);
+  const members = id => lessons.filter(l => l.module === id);
+  const completed = () => lessons.filter(done).length;
+  const next = () => lessons.find(l => !done(l)) || lessons[0];
+  const pct = (n,d) => Math.round(n / d * 100);
+  const bookLink = page => `${PDF}#page=${page + 20}`;
+  let state = initial();
+  function cleanState(raw) {
+    if (!raw || raw.version !== 2 || typeof raw !== 'object') throw Error('Нужен файл прогресса Simulator версии 2.');
+    const out = initial();
+    if (typeof raw.last === 'string' && byId[raw.last]) out.last = raw.last;
+    if (['ada','gabe','steve'].includes(raw.mentor)) out.mentor = raw.mentor;
+    for (const k of ['quiz','practice','answers','notes','drafts']) {
+      if (!raw[k] || typeof raw[k] !== 'object' || Array.isArray(raw[k])) continue;
+      for (const l of lessons) {
+        const v = raw[k][l.id];
+        if (['quiz','practice'].includes(k)) { if (v === true) out[k][l.id] = true; }
+        else if (typeof v === 'string') out[k][l.id] = v.slice(0,50000);
+      }
+    }
+    if (Array.isArray(raw.bookmarks)) out.bookmarks = [...new Set(raw.bookmarks.filter(id => typeof id === 'string' && byId[id]))];
+    return out;
+  }
+  try { const saved = localStorage.getItem(KEY); if (saved) state = cleanState(JSON.parse(saved)); }
+  catch (_) { $('#storage-warning').hidden = false; }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(state)); $('#storage-warning').hidden = true; return true; }
+    catch (_) { $('#storage-warning').hidden = false; return false; }
+  }
+  let toastTimer;
+  function toast(text) { $('#toast').textContent = text; $('#toast').classList.add('visible'); clearTimeout(toastTimer); toastTimer = setTimeout(() => $('#toast').classList.remove('visible'),2600); }
+  function download(name, data, type='text/plain;charset=utf-8') {
+    const url = URL.createObjectURL(new Blob([data],{type}));
+    const a = document.createElement('a'); a.href = url; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(url),1000);
+  }
+  async function copy(text) {
+    try { await navigator.clipboard.writeText(text); toast('Код скопирован'); }
+    catch (_) { toast('Копирование недоступно. Выдели код или скачай файл.'); }
+  }
+  function syntax(text) {
+    const re = /(\/\/[^\n]*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\b(?:auto|int|double|float|char|bool|void|return|if|else|for|while|const|constexpr|class|struct|public|private|virtual|override|template|typename|using|namespace|try|catch|throw|nullptr|true|false|unsigned|static_cast|sizeof|new|delete|explicit)\b|\b(?:0x[\da-fA-F]+|\d+(?:\.\d+)?)\b)/g;
+    let result='', at=0;
+    for (const m of text.matchAll(re)) {
+      result += esc(text.slice(at,m.index));
+      const t=m[0], cls=t.startsWith('//')?'comment':/^["']/.test(t)?'string':/^\d/.test(t)?'number':'keyword';
+      result += `<span class="syntax-${cls}">${esc(t)}</span>`; at=m.index+t.length;
+    }
+    return result + esc(text.slice(at));
+  }
+  function codeBlock(code, controls='') {
+    return `<div class="code-panel"><div class="code-toolbar"><span>main.cpp <span class="muted">/ C++17</span></span><div>${controls}</div></div><pre class="code-view"><code>${code.trimEnd().split('\n').map((line,i)=>`<span class="code-line"><span class="line-no" aria-hidden="true">${i+1}</span>${syntax(line)}</span>`).join('')}</code></pre></div>`;
+  }
+  function intro(label,title,description) { return `<div class="page-intro"><div class="eyebrow">${label}</div><h1>${title}</h1><p>${description}</p></div>`; }
+  let route='home', current=null, lessonTab='theory', filter='Все', query='', labTab='pointer', pointerValue=42, bits=42, stackStep=0, endian='little';
+  const views = [['home','home','Обзор'],['course','book','Мой курс'],['practice','code','Практика'],['lab','flask','Лаборатория'],['book','scan','Карта книги'],['progress','chart','Мой прогресс'],['notes','note','Заметки']];
+  function renderNav() {
+    $('#nav').innerHTML = views.map(([id,ico,name])=>`<a class="nav-item ${route===id || (id==='course'&&route==='lesson')?'active':''}" href="#${id}" ${route===id?'aria-current="page"':''}>${icon(ico)}<span>${name}</span>${id==='course'?'<small>40</small>':''}</a>`).join('');
+    $('#page-name').textContent = route==='lesson'?'Урок '+current.number:(views.find(v=>v[0]===route)?.[2]||'Обзор');
+  }
+  const mentors = {
+    ada:{name:'Ада',role:'Мышление и алгоритмы',tip:'Сначала предскажи результат. Потом проверь себя. Так код превращается из набора символов в понятную историю.'},
+    gabe:{name:'Гейб',role:'Практика и эксперименты',tip:'Меняй по одной детали. Один маленький эксперимент часто объясняет больше, чем десять прочитанных страниц.'},
+    steve:{name:'Стив',role:'Ясность и простота',tip:'Хороший следующий шаг — маленькая программа, которую ты можешь объяснить своими словами от начала до конца.'}
+  };
+  function home() {
+    const n=next(), mentor=mentors[state.mentor], count=completed();
+    return `<div class="greeting"><div><h1>Привет, Никита <span style="color:var(--yellow)">✦</span></h1><p>Ещё один шаг от «работает» к «понимаю, почему».</p></div><span>ТВОЯ ЛИЧНАЯ ЛАБОРАТОРИЯ</span></div>
+    <section class="hero"><div><div class="eyebrow">УЧИСЬ. ЭКСПЕРИМЕНТИРУЙ. ПОНИМАЙ.</div><h2>Посмотри на C++<br><span>изнутри.</span></h2><p>От первой программы до памяти и машинного кода. Короткие уроки, понятные примеры и маленькие открытия каждый день.</p><div class="button-row"><a class="button primary" href="#lesson/${n.id}">${count?'Продолжить обучение':'Начать обучение'} ${icon('arrow')}</a><a class="button ghost" href="#course">Весь курс</a></div><div class="hero-meta"><span>${icon('book')}40 уроков</span><span>${icon('clock')}8–14 мин / урок</span><span>${icon('code')}C++17</span></div></div>
+    <div class="code-art" aria-label="Пример указателя C++"><div class="art-window"><div class="window-head"><i></i><i></i><i></i><span>curiosity.cpp</span></div><code class="art-code">${syntax('#include <iostream>\n\nint main() {\n    int curiosity = 42;\n    int* insight = &curiosity;\n\n    std::cout << *insight;\n    return 0;\n}')}</code><div class="art-output">› 42 <span class="muted">&nbsp; // всё начинается с любопытства</span></div></div><div class="memory-float"><div><small>curiosity</small><strong>42</strong></div><span class="address">&amp;curiosity<br>↑ insight</span></div></div></section>
+    <div class="stats"><div class="stat"><span class="stat-icon">${icon('check')}</span><div><strong>${count}<small>/ 40</small></strong><p>Уроков пройдено</p></div></div><div class="stat"><span class="stat-icon">${icon('grid')}</span><div><strong>${modules.filter(m=>members(m.id).every(done)).length}<small>/ 8</small></strong><p>Модулей освоено</p></div></div><div class="stat"><span class="stat-icon">${icon('bookmark')}</span><div><strong>${state.bookmarks.length}</strong><p>В закладках</p></div></div></div>
+    <div class="dashboard-grid"><section><div class="section-head"><h2>Твой маршрут</h2><a href="#course" class="text-link">Все модули ↗</a></div>${modules.slice(0,3).map(m=>`<a class="journey" href="#course/${m.id}"><span class="module-icon">${icon(m.icon)}</span><div><h3>${m.title}</h3><p>${m.description}</p></div><small>${members(m.id).filter(done).length}/5 →</small></a>`).join('')}<p class="footer-note">Все темы открыты. Начни с основ или выбери то, что интересно сейчас.</p></section><section><div class="section-head"><h2>Взгляд наставника</h2><span class="tag">Совет</span></div><div class="mentor-card"><div class="mentor-top"><div class="mentor-face ${state.mentor}" role="img" aria-label="Иллюстрация наставника ${mentor.name}"></div><div><h3>${mentor.name}</h3><p>${mentor.role}</p></div></div><p class="mentor-quote">${mentor.tip}</p><a class="button" href="#lab">Открыть лабораторию ${icon('arrow')}</a><div class="mentor-select" aria-label="Выбрать наставника">${Object.entries(mentors).map(([id,m])=>`<button data-mentor="${id}" class="${id===state.mentor?'active':''}">${m.name}</button>`).join('')}</div></div><a href="#book" class="book-strip">${icon('book')}<div><strong>Основано на RE4B</strong><small>Карта книги и маршрут чтения ↗</small></div></a></section></div>`;
+  }
+  function course() {
+    return `${intro('01 / МАРШРУТ ОБУЧЕНИЯ','Большие идеи. Маленькие шаги.','8 модулей — от синтаксиса до исследования своего кода. Каждый урок: объяснение, пример, вопрос и короткая задача.')}<div class="toolbar"><div class="chips">${['Все','Начальный','Средний','Продвинутый'].map(f=>`<button class="chip ${f===filter?'active':''}" data-filter="${f}">${f}</button>`).join('')}</div><input id="course-search" class="field" placeholder="Найти урок…" aria-label="Поиск по курсу" value="${esc(query)}"></div><div id="course-list" class="course-grid">${courseCards()}</div>`;
+  }
+  function courseCards(moduleId=null) {
+    const selected=modules.filter(m=>(filter==='Все'||m.level===filter)&&(moduleId===null||m.id===moduleId));
+    const cards=selected.map(m=>{
+      const all=members(m.id), rows=all.filter(l=>(l.title+' '+l.description+' '+l.theory.join(' ')).toLowerCase().includes(query.toLowerCase()));
+      if(!rows.length) return '';
+      return `<section class="module-card"><div class="module-head"><span class="module-icon">${icon(m.icon)}</span><div><small>МОДУЛЬ ${m.id+1} · ${m.level.toUpperCase()}</small><h2>${m.title}</h2></div></div><div class="bar"><div style="width:${pct(all.filter(done).length,all.length)}%"></div></div>${rows.map(l=>`<a href="#lesson/${l.id}" class="lesson-row ${done(l)?'done':state.last===l.id?'current':''}"><span class="number">${done(l)?'✓':String(l.number).padStart(2,'0')}</span><span>${esc(l.title)}</span><small>${l.minutes} мин</small></a>`).join('')}</section>`;
+    }).join('');
+    return cards||'<div class="empty">Ничего не найдено. Попробуй другой запрос.</div>';
+  }
+  function lesson() {
+    const l=current, m=modules[l.module];
+    return `<div class="lesson-layout"><section class="lesson-main"><a class="text-link" href="#course">← К курсу</a><h1>${esc(l.title)}</h1><div class="lesson-meta"><span>Урок ${l.number} / 40</span><span>·</span><span>${l.minutes} минут</span><span class="tag" id="lesson-status">${done(l)?'Пройден':'В процессе'}</span><button class="icon-btn ${state.bookmarks.includes(l.id)?'active':''}" data-bookmark="${l.id}" aria-label="${state.bookmarks.includes(l.id)?'Убрать закладку':'Добавить закладку'}">${icon('bookmark')}</button></div><div class="tabs" role="tablist" aria-label="Разделы урока">${[['theory','Разобраться'],['example','Пример C++'],['check','Проверить себя']].map(([id,label])=>`<button role="tab" aria-selected="${id===lessonTab}" class="${id===lessonTab?'active':''}" data-tab="${id}">${label}</button>`).join('')}</div><div id="lesson-body">${lessonBody(l)}</div><div class="lesson-bottom">${l.number>1?`<a href="#lesson/l${String(l.number-1).padStart(2,'0')}" class="text-link">← Предыдущий</a>`:'<span></span>'}<a class="button" href="${l.number<40?'#lesson/l'+String(l.number+1).padStart(2,'0'):'#progress'}">${l.number<40?'Следующий урок':'Мой прогресс'} ${icon('arrow')}</a></div></section><aside class="lesson-aside"><div class="aside-box"><p class="eyebrow">МОДУЛЬ ${m.id+1}</p><h3>${m.title}</h3>${members(l.module).map(x=>`<a class="aside-link ${x.id===l.id?'active':''}" href="#lesson/${x.id}"><small>${done(x)?'✓':String(x.number).padStart(2,'0')}</small><span>${esc(x.title)}</span></a>`).join('')}</div><div class="aside-box"><h3>Загляни в книгу</h3><p>${esc(l.ref)}</p><a class="text-link" href="${bookLink(l.page)}" target="_blank" rel="noopener">Страница ${l.page} ↗</a><p class="small" style="margin:12px 0 0">Печатная нумерация. В PDF это страница ${l.page+20}.</p></div><div class="aside-box"><h3>Твоя заметка</h3><textarea class="field note-area" data-note="${l.id}" aria-label="Заметка к уроку" placeholder="Что стало понятнее?">${esc(state.notes[l.id]||'')}</textarea><div class="save-status">Сохраняется в этом браузере</div></div></aside></div>`;
+  }
+  function lessonBody(l) {
+    if (lessonTab==='theory') return `<div class="prose">${l.theory.map(p=>`<p>${esc(p)}</p>`).join('')}</div><div class="callout">Читай исходник как эксперимент: что программа получает, какие данные меняет и что выводит?</div><button class="button primary" data-tab="example">Перейти к примеру ${icon('arrow')}</button>`;
+    if (lessonTab==='example') return `<p>${esc(l.description)} Сначала попробуй предсказать вывод.</p>${codeBlock(l.code,`<button class="icon-btn" data-copy="example" aria-label="Скопировать пример">${icon('copy')}</button><button class="icon-btn" data-download="example" aria-label="Скачать пример">${icon('download')}</button>`)}${l.stdin?`<p class="small">Ввод для этого примера: <code>${esc(l.stdin.trimEnd())}</code></p>`:''}<div class="button-row"><button class="button primary" data-show-output>Показать вывод</button><a class="button ghost" href="#practice/${l.id}">Изменить в редакторе</a></div><div id="example-output" class="code-output" hidden><small>ПРОВЕРЕННЫЙ ВЫВОД ПРИМЕРА</small><pre>${esc(l.output)}</pre></div><p class="footer-note">Вывод заранее проверен компилятором. Эта кнопка не запускает произвольный C++ в браузере.</p><button class="button" data-tab="check">Проверить понимание ${icon('arrow')}</button>`;
+    return `<p>Два коротких шага: объясни идею и дополни код. Урок засчитывается после обоих.</p><section class="quiz-box"><div class="eyebrow">01 / ПОНИМАНИЕ</div><h3>${esc(l.quiz.question)}</h3><div class="quiz-options">${l.quiz.options.map((o,i)=>`<button class="quiz-option ${state.quiz[l.id]&&i===l.quiz.answer?'correct':''}" data-quiz="${i}"><small>${String.fromCharCode(65+i)}</small><span>${esc(o)}</span></button>`).join('')}</div><div id="quiz-feedback" class="feedback correct" ${state.quiz[l.id]?'':'hidden'}>${state.quiz[l.id]?'✓ Уже пройдено. '+esc(l.quiz.explanation):''}</div></section><section class="practice-box"><div class="eyebrow">02 / ПРАКТИКА</div><h3>${esc(l.task)}</h3>${codeBlock(l.template)}<form id="answer-form" class="answer-form"><input id="answer" class="field" aria-label="Код вместо TODO" placeholder="Вставь фрагмент вместо /* TODO */" value="${esc(state.answers[l.id]||'')}" autocomplete="off" spellcheck="false"><button class="button primary" type="submit">Проверить</button><button class="button ghost" type="button" data-hint>Подсказка</button></form><p class="hint" id="hint" hidden>${esc(l.hint)}</p><p class="small muted">Проверяется учебный фрагмент и предусмотренные варианты ответа. Это не компиляция программы.</p><div id="answer-feedback" class="feedback correct" ${state.practice[l.id]?'':'hidden'}>${state.practice[l.id]?'✓ Задание уже выполнено. Можно повторить.':''}</div></section>`;
+  }
+  function editorPage() {
+    const l=current||byId[state.last];
+    current=l;
+    return `${intro('02 / СВОЙ ЭКСПЕРИМЕНТ','Дай идее форму кода.','Открой пример, поменяй детали и сохрани свой исходник. Черновики остаются в этом браузере.')}<div class="toolbar"><select class="field" id="editor-lesson" aria-label="Выбрать пример">${lessons.map(x=>`<option value="${x.id}" ${x.id===l.id?'selected':''}>${x.number}. ${esc(x.title)}</option>`).join('')}</select><a href="#lesson/${l.id}" class="text-link">К объяснению ↗</a></div><div class="code-panel"><div class="code-toolbar"><span>${l.id}.cpp · C++17</span><div><button class="button small" data-copy="editor">Копировать</button><button class="button small" data-download="editor">Скачать .cpp</button></div></div><textarea id="editor" class="editor" spellcheck="false" aria-label="Редактор C++">${esc(state.drafts[l.id]??l.code)}</textarea></div><div class="button-row"><a href="https://godbolt.org/" target="_blank" rel="noopener" class="button primary">Открыть Compiler Explorer ↗</a><button class="button ghost" data-reset-draft>Вернуть пример</button><span class="save-status" id="draft-status">Сохраняется автоматически</span></div><div class="callout blue">Чтобы запустить свой код онлайн, скопируй его в Compiler Explorer, выбери C++ и добавь исполнитель (Executor). Здесь код только редактируется; автоматической отправки нет.</div><details class="panel"><summary>Как запустить локально</summary><p style="margin-top:15px">С установленным GCC или Clang сохрани файл как main.cpp. В терминале выполни:</p><pre style="overflow:auto"><code>g++ -std=c++17 -Wall -Wextra -pedantic main.cpp -o main
+./main</code></pre><p class="small">В Windows исполняемый файл обычно называется main.exe. Для примеров с вводом введи данные в терминал после запуска.</p></details>`;
+  }
+  const stackFrames = [
+    {label:'main вызывает outer(5)',frames:['main()'],code:'int result = outer(5);',detail:'Создан контекст main. Следующий шаг — вход в outer.'},
+    {label:'outer вызывает inner(5)',frames:['main()','outer(x = 5)'],code:'return inner(x) + 1;',detail:'outer ждёт результат inner. В этой модели каждому вызову соответствует отдельный кадр.'},
+    {label:'inner возвращает 10',frames:['main()','outer(x = 5)','inner(x = 5)'],code:'return x * 2;  // 10',detail:'Самый вложенный вызов завершится первым.'},
+    {label:'outer возвращает 11',frames:['main()','outer(x = 5)'],code:'return 10 + 1;  // 11',detail:'Кадр inner уже завершён. outer прибавляет единицу.'},
+    {label:'main получает 11',frames:['main(): result = 11'],code:'std::cout << result;  // 11',detail:'Управление вернулось в main. Обе вложенные функции завершены.'}
+  ];
+  function lab() { return `${intro('03 / НАГЛЯДНЫЕ ЭКСПЕРИМЕНТЫ','Увидеть то, что скрыто.','Четыре интерактивные модели помогают связать C++ с представлением данных и выполнением программы.')}<div class="chips lab-tabs">${[['pointer','Указатели'],['bits','Биты'],['endian','Порядок байтов'],['stack','Стек вызовов']].map(([id,title])=>`<button class="chip ${id===labTab?'active':''}" data-lab="${id}">${title}</button>`).join('')}</div><div id="lab-body">${labBody()}</div>`; }
+  function labBody() {
+    if(labTab==='pointer') return `<div class="lab-grid"><section class="panel"><h2>Одно значение. Два способа доступа.</h2><p><code>p</code> хранит адрес объекта <code>value</code>. Выражение <code>*p</code> обращается к этому же объекту.</p><label class="range-label" for="pointer-range">Измени value <output id="pointer-number">${pointerValue}</output></label><input id="pointer-range" type="range" min="0" max="100" value="${pointerValue}"><div id="pointer-code">${pointerCode()}</div><a class="text-link" href="#lesson/l16">Урок 16: указатели ↗</a></section><section class="panel"><p class="eyebrow">МОДЕЛЬ ПАМЯТИ</p><div class="memory-visual"><div class="memory-cell"><div><small>value · условный адрес 0x1000</small><strong id="memory-value">${pointerValue}</strong></div><code>int</code></div><div class="pointer-relation">↑ p указывает на value</div><div class="memory-cell pointer"><div><small>p · указатель</small><strong>0x1000</strong></div><code>int*</code></div></div><p class="footer-note">Адрес выбран для иллюстрации. Настоящий адрес и размещение объекта зависят от программы, платформы и компилятора.</p></section></div>`;
+    if(labTab==='bits') return `<div class="lab-grid"><section class="panel"><h2>Собери число из восьми битов.</h2><p>Нажми на бит, чтобы включить или выключить его. Число равно сумме весов включённых битов.</p><div class="bits">${Array.from({length:8},(_,i)=>{const p=7-i,on=!!(bits&(1<<p));return `<button class="bit ${on?'active':''}" data-bit="${p}" aria-label="Бит ${p}, вес ${1<<p}" aria-pressed="${on}"><small>${1<<p}</small>${on?1:0}</button>`;}).join('')}</div><div class="range-label"><span>Десятичное</span><output>${bits}</output></div><div class="range-label"><span>Шестнадцатеричное</span><output>0x${bits.toString(16).toUpperCase().padStart(2,'0')}</output></div></section><section class="panel"><h2>Что происходит в C++?</h2>${codeBlock('unsigned value = '+bits+';\n// Переключить младший бит:\nvalue ^= 1u;\n// Получится: '+(bits^1))}<p>Оператор <code>^</code> — побитовое исключающее ИЛИ (XOR). При XOR с единицей бит меняется на противоположный.</p><a href="#lesson/l31" class="text-link">Урок 31: битовые операции ↗</a></section></div>`;
+    if(labTab==='endian') return `<div class="lab-grid"><section class="panel"><h2>Число одно. Порядок разный.</h2><p>Четырёхбайтовое беззнаковое значение <code>0x12345678</code>. Слева — меньший адрес.</p><div class="chips"><button data-endian="little" class="chip ${endian==='little'?'active':''}">Little-endian</button><button data-endian="big" class="chip ${endian==='big'?'active':''}">Big-endian</button></div><div class="bytes">${(endian==='little'?['78','56','34','12']:['12','34','56','78']).map(b=>`<div class="byte">${b}</div>`).join('')}</div><p>${endian==='little'?'Младший байт расположен по меньшему адресу.':'Старший байт расположен по меньшему адресу.'}</p></section><section class="panel"><h2>Когда это пригодится?</h2><p>При чтении двоичных файлов и сетевых форматов порядок байтов нужно учитывать явно. Он не меняет математическое значение числа.</p><div class="callout">Каждая ячейка здесь — один 8-битный байт. Такой размер байта типичен для платформ, которые рассматриваются в курсе.</div><a href="#lesson/l32" class="text-link">Урок 32: порядок байтов ↗</a></section></div>`;
+    const step=stackFrames[stackStep];
+    return `<div class="lab-grid"><section class="panel"><div class="eyebrow">ШАГ ${stackStep+1} / 5</div><h2>${step.label}</h2>${codeBlock(step.code)}<p>${step.detail}</p><div class="button-row"><button class="button ghost" data-stack="-1" ${stackStep===0?'disabled':''}>← Назад</button><button class="button primary" data-stack="1" ${stackStep===4?'disabled':''}>Следующий шаг →</button><button class="button ghost" data-stack="reset">Сначала</button></div></section><section class="panel"><h2>Активные вызовы</h2>${step.frames.slice().reverse().map((f,i)=>`<div class="stack-frame ${i===0?'active':''}">${esc(f)}</div>`).join('')}<p class="footer-note">Модель порядка вызовов. Оптимизатор может встраивать функции и менять реальное устройство стека.</p><a href="#lesson/l34" class="text-link">Урок 34: ABI и стек ↗</a></section></div>`;
+  }
+  function pointerCode() { return codeBlock(`int value = ${pointerValue};\nint* p = &value;\nstd::cout << *p;  // ${pointerValue}`); }
+  const chapterLessons={1:[1,6,7,10,11,14,15],2:[2,31,32,33],3:[16,17,19,21,24,26,29],5:[35,38],6:[30,34],7:[36],8:[40],9:[32,38,39],10:[37],appendix:[35,36]};
+  function book() {
+    return `${intro('04 / КНИГА → ПРАКТИКА','Карта большого исследования.','Денис Юричев · Reverse Engineering for Beginners. Русская редакция 2018 года: от простых фрагментов к устройству программ.')}<section class="book-header panel"><div class="book-cover"><small>DENNIS YURICHEV</small>REVERSE<br>ENGINEERING<br>FOR BEGINNERS<small>RE4B · РУССКАЯ ВЕРСИЯ · 2018</small></div><div><h2>Читай с понятной целью.</h2><p>В книге много C, ассемблера и платформенных деталей. Здесь её темы связаны с самостоятельными уроками C++17: сначала исходник и результат, затем взгляд внутрь.</p><div class="button-row"><a href="${PDF}" target="_blank" rel="noopener" class="button primary">Открыть бесплатный PDF ↗</a><a class="button ghost" href="book-analysis.md" download>Скачать разбор книги</a></div></div></section><div class="callout">Разобраны структура всех 12 глав и ключевые разделы для курса. Это учебный маршрут из 40 уроков, а не построчный разбор всех 1056 страниц. Java, специфические инструменты и большие кейсы оставлены для дополнительного чтения.</div><div class="chapter-list">${window.BOOK_MAP.map(c=>`<details class="chapter"><summary><span>${esc(c.id==='appendix'?'A':c.id)}</span><strong>${esc(c.title)}</strong><small>стр. ${c.page}–${c.endPage}</small></summary><div class="chapter-body"><p>${esc(c.summary)}</p><div class="button-row">${c.topics.map(t=>`<span class="topic">${esc(t)}</span>`).join('')}</div><p style="margin:18px 0 5px">${esc(c.relevance)}</p><div class="chapter-links">${(chapterLessons[c.id]||[]).map(n=>`<a href="#lesson/l${String(n).padStart(2,'0')}">${n}. ${esc(lessons[n-1].title)}</a>`).join('')}</div><a class="text-link" target="_blank" rel="noopener" href="${bookLink(c.page)}">Открыть главу в PDF ↗</a></div></details>`).join('')}</div><section class="panel" style="margin-top:25px"><h2>Как читать технические детали</h2><p>Различай правила языка и поведение конкретной сборки. Размеры типов, расположение STL и машинные инструкции зависят от ABI, библиотеки, архитектуры и оптимизации. У старых примеров из книги эти условия могут отличаться от твоих.</p><p class="small">Книга: Денис Юричев, редакция от 2 октября 2018, CC BY-SA 4.0. Объяснения и задачи курса написаны заново; ссылки ведут к соответствующим разделам. Дополнение: <a class="text-link" href="https://isocpp.github.io/CppCoreGuidelines/CppCoreGuidelines" target="_blank" rel="noopener">C++ Core Guidelines ↗</a>.</p></section>`;
+  }
+  function progress() {
+    const count=completed(), percent=pct(count,40);
+    return `${intro('05 / ТВОЙ ПРОГРЕСС','Понимание складывается из шагов.','Пройденным считается урок, в котором верно решены и вопрос, и практическая задача.')}<section class="progress-hero panel"><div class="ring" style="--percent:${percent}%"><div><strong>${percent}%</strong><small>${count} из 40 уроков</small></div></div><div><h2>${count===40?'Весь маршрут пройден. Отличная работа.':count?'Продолжай с того, где остановился.':'Первая понятная программа — уже начало.'}</h2><p>Прогресс, закладки, заметки и черновики хранятся в этом браузере. Экспортируй их для переноса или резервной копии.</p><div class="button-row"><a class="button primary" href="#lesson/${next().id}">К следующему уроку ${icon('arrow')}</a><button class="button" data-export>Экспорт</button><button class="button ghost" data-import>Импорт</button><input id="import-file" type="file" accept="application/json,.json" hidden></div><p class="footer-note">Импорт объединяет пройденные уроки и закладки. Заметки и черновики из файла заменят совпадающие записи.</p></div></section><section class="panel progress-bars">${modules.map(m=>{const all=members(m.id),n=all.filter(done).length;return `<div><div class="progress-label"><a href="#course/${m.id}">${m.id+1}. ${m.title}</a><span>${n} / ${all.length}</span></div><div class="bar"><div style="width:${pct(n,all.length)}%"></div></div></div>`;}).join('')}</section>`;
+  }
+  function notes() {
+    const ids=lessons.filter(l=>Object.hasOwn(state.notes,l.id));
+    return `${intro('06 / СОБЕРИ СВОИ ОТКРЫТИЯ','Самое полезное — своими словами.','Запиши, как ты понял идею. Вернись к ней после следующего эксперимента.')}<div class="toolbar"><select id="new-note-lesson" class="field" aria-label="Урок для новой заметки">${lessons.map(l=>`<option value="${l.id}">${l.number}. ${esc(l.title)}</option>`).join('')}</select><button class="button primary" data-new-note>Добавить заметку</button></div><div class="notes-grid">${ids.length?ids.map(l=>`<section class="panel note-card"><div class="section-head"><h3>${l.number}. ${esc(l.title)}</h3><a class="text-link" href="#lesson/${l.id}">↗</a></div><textarea class="field note-area" data-note="${l.id}" aria-label="Заметка: ${esc(l.title)}">${esc(state.notes[l.id])}</textarea><div class="save-status">Сохраняется в этом браузере</div></section>`).join(''):'<div class="empty">Пока здесь чистый лист. Добавь свою первую заметку.</div>'}</div><div class="section-head" style="margin-top:35px"><h2>Закладки</h2></div>${state.bookmarks.length?`<div class="course-grid">${state.bookmarks.map(id=>{const l=byId[id];return `<a class="journey" href="#lesson/${id}"><span class="module-icon">${icon('bookmark')}</span><div><h3>${esc(l.title)}</h3><p>Урок ${l.number} · ${modules[l.module].title}</p></div></a>`;}).join('')}</div>`:'<div class="empty">Нажми на значок закладки рядом с названием урока.</div>'}`;
+  }
+  function render() {
+    renderNav();
+    $('#content').innerHTML = ({home,course,lesson,practice:editorPage,lab,book,progress,notes}[route]||home)();
+  }
+  function navigate() {
+    const [r,id]=location.hash.slice(1).split('/');
+    route=['home','course','lesson','practice','lab','book','progress','notes'].includes(r)?r:'home';
+    current=byId[id]||byId[state.last];
+    if(route==='lesson') { state.last=current.id; save(); lessonTab='theory'; }
+    if(route==='course') { filter='Все'; query=''; }
+    render();
+    if(route==='course' && /^\d+$/.test(id||'') && modules[Number(id)]) {
+      $('#course-list').innerHTML=courseCards(Number(id));
+      $('#course-list').insertAdjacentHTML('beforebegin','<p><a href="#course" class="text-link">← Показать все модули</a></p>');
+    }
+    $('#sidebar').classList.remove('open'); $('#menu').setAttribute('aria-expanded','false');
+    if($('#search-dialog').open) $('#search-dialog').close();
+    window.scrollTo(0,0);
+  }
+  function updateLessonStatus() {
+    if($('#lesson-status')) $('#lesson-status').textContent=done(current)?'Пройден':'В процессе';
+    renderNav();
+  }
+  function search() {
+    const q=$('#search-input').value.toLowerCase().trim();
+    const matches=lessons.filter(l=>(l.title+' '+l.description+' '+l.theory.join(' ')).toLowerCase().includes(q));
+    $('#search-results').innerHTML=matches.length?matches.slice(0,12).map(l=>`<a class="search-result" href="#lesson/${l.id}"><strong>${l.number}. ${esc(l.title)}</strong><p>${esc(l.description)}</p></a>`).join(''):'<div class="empty">Попробуй другой запрос.</div>';
+  }
+  function openSearch() { $('#search-dialog').showModal(); $('#search-input').value=''; search(); $('#search-input').focus(); }
+  $('#search-open').addEventListener('click',openSearch);
+  $('#search-close').addEventListener('click',()=>$('#search-dialog').close());
+  $('#search-input').addEventListener('input',search);
+  $('#search-results').addEventListener('click',e=>{if(e.target.closest('a')) $('#search-dialog').close();});
+  $('#menu').addEventListener('click',()=>{const open=$('#sidebar').classList.toggle('open'); $('#menu').setAttribute('aria-expanded',String(open));});
+  document.addEventListener('keydown',e=>{
+    if(e.key==='/'&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)&&!e.ctrlKey&&!e.metaKey) {e.preventDefault();openSearch();}
+    if(e.key==='Escape') {$('#sidebar').classList.remove('open');$('#menu').setAttribute('aria-expanded','false');}
+    if(e.key==='Tab'&&e.target.id==='editor') {e.preventDefault();const el=e.target;el.setRangeText('    ',el.selectionStart,el.selectionEnd,'end');state.drafts[current.id]=el.value;save();}
+  });
+  $('#content').addEventListener('input',e=>{
+    const el=e.target;
+    if(el.id==='course-search') {query=el.value;$('#course-list').innerHTML=courseCards();}
+    if(el.id==='answer') {state.answers[current.id]=el.value;save();}
+    if(el.dataset.note) {state.notes[el.dataset.note]=el.value;const ok=save();const status=el.nextElementSibling;if(status?.classList.contains('save-status')) status.textContent=ok?'Сохранено в этом браузере':'Не удалось сохранить';}
+    if(el.id==='editor') {state.drafts[current.id]=el.value;$('#draft-status').textContent=save()?'Черновик сохранён':'Не удалось сохранить';}
+    if(el.id==='pointer-range') {pointerValue=Number(el.value);$('#pointer-number').textContent=pointerValue;$('#memory-value').textContent=pointerValue;$('#pointer-code').innerHTML=pointerCode();}
+  });
+  $('#content').addEventListener('change',async e=>{
+    if(e.target.id==='editor-lesson') location.hash='practice/'+e.target.value;
+    if(e.target.id==='import-file') {
+      const file=e.target.files[0];if(!file)return;
+      try {
+        if(file.size>8*1024*1024) throw Error('Файл слишком большой. Максимум 8 МБ.');
+        const incoming=cleanState(JSON.parse(await file.text()));
+        for(const k of ['quiz','practice','answers','notes','drafts']) Object.assign(state[k],incoming[k]);
+        state.bookmarks=[...new Set([...state.bookmarks,...incoming.bookmarks])];save();render();toast('Прогресс импортирован');
+      } catch(err) {toast(err.message==='Нужен файл прогресса Simulator версии 2.'?err.message:'Не удалось прочитать файл прогресса. Проверь формат JSON и размер.');}
+    }
+  });
+  $('#content').addEventListener('submit',e=>{
+    if(e.target.id!=='answer-form')return;e.preventDefault();
+    const val=$('#answer').value.trim(), normalize=s=>JSON.stringify(s.match(/[a-zA-Z_]\w*|\d+(?:\.\d+)?|::|->|\+\+|--|>=|<=|==|!=|&&|\|\||<<|>>|\+=|-=|\*=|\/=|[^\s]/g)||[]);
+    const ok=[current.solution,...(current.aliases||[])].some(v=>normalize(v)===normalize(val));
+    state.answers[current.id]=val;
+    if(ok) state.practice[current.id]=true;
+    save();const fb=$('#answer-feedback');fb.hidden=false;fb.className='feedback '+(ok?'correct':'wrong');
+    fb.textContent=ok?'✓ Верно. '+(state.quiz[current.id]?'Урок пройден.':'Теперь ответь на вопрос выше.'):'Пока не совпадает с ожидаемым фрагментом. Проверь условие или открой подсказку.';
+    updateLessonStatus();
+  });
+  $('#content').addEventListener('click',e=>{
+    const el=e.target.closest('button');if(!el)return;
+    if(el.dataset.mentor) {state.mentor=el.dataset.mentor;save();render();}
+    if(el.dataset.filter) {filter=el.dataset.filter;render();}
+    if(el.dataset.tab) {lessonTab=el.dataset.tab;render();}
+    if(el.dataset.bookmark) {const id=el.dataset.bookmark;state.bookmarks=state.bookmarks.includes(id)?state.bookmarks.filter(x=>x!==id):[...state.bookmarks,id];save();el.classList.toggle('active',state.bookmarks.includes(id));el.setAttribute('aria-label',state.bookmarks.includes(id)?'Убрать закладку':'Добавить закладку');toast(state.bookmarks.includes(id)?'Урок в закладках':'Закладка убрана');}
+    if(Object.hasOwn(el.dataset,'showOutput')) $('#example-output').hidden=false;
+    if(Object.hasOwn(el.dataset,'hint')) $('#hint').hidden=!$('#hint').hidden;
+    if(Object.hasOwn(el.dataset,'quiz')) {
+      const answer=Number(el.dataset.quiz), ok=answer===current.quiz.answer;
+      if(ok) state.quiz[current.id]=true;
+      document.querySelectorAll('[data-quiz]').forEach(b=>b.classList.remove('correct','wrong'));
+      el.classList.add(ok?'correct':'wrong');
+      const fb=$('#quiz-feedback');fb.hidden=false;fb.className='feedback '+(ok?'correct':'wrong');
+      fb.textContent=ok?'✓ Верно. '+current.quiz.explanation:'Попробуй ещё раз. '+current.quiz.explanation;
+      save();updateLessonStatus();
+    }
+    if(el.dataset.copy) copy(el.dataset.copy==='editor'?$('#editor').value:current.code);
+    if(el.dataset.download) download(current.id+'.cpp',el.dataset.download==='editor'?$('#editor').value:current.code);
+    if(Object.hasOwn(el.dataset,'resetDraft')&&confirm('Заменить черновик этого урока исходным примером?')) {delete state.drafts[current.id];save();render();}
+    if(el.dataset.lab) {labTab=el.dataset.lab;render();}
+    if(Object.hasOwn(el.dataset,'bit')) {bits^=1<<Number(el.dataset.bit);$('#lab-body').innerHTML=labBody();}
+    if(el.dataset.endian) {endian=el.dataset.endian;$('#lab-body').innerHTML=labBody();}
+    if(el.dataset.stack) {stackStep=el.dataset.stack==='reset'?0:Math.max(0,Math.min(4,stackStep+Number(el.dataset.stack)));$('#lab-body').innerHTML=labBody();}
+    if(Object.hasOwn(el.dataset,'export')) download('simulator-progress.json',JSON.stringify(state,null,2),'application/json');
+    if(Object.hasOwn(el.dataset,'import')) $('#import-file').click();
+    if(Object.hasOwn(el.dataset,'newNote')) {const id=$('#new-note-lesson').value;state.notes[id]??='';save();render();document.querySelector(`[data-note="${id}"]`).focus();}
+  });
+  window.addEventListener('hashchange',navigate);
+  navigate();
+})();

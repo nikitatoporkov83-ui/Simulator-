@@ -1,0 +1,282 @@
+[
+  {
+    "id": "l01",
+    "ok": true,
+    "warnings": "",
+    "expected": "Hello, Nikita!\n",
+    "actual": "Hello, Nikita!\n"
+  },
+  {
+    "id": "l02",
+    "ok": true,
+    "warnings": "",
+    "expected": "45\n",
+    "actual": "45\n"
+  },
+  {
+    "id": "l03",
+    "ok": true,
+    "warnings": "",
+    "expected": "Average: 3.5\n",
+    "actual": "Average: 3.5\n"
+  },
+  {
+    "id": "l04",
+    "ok": true,
+    "warnings": "",
+    "expected": "40\n",
+    "actual": "40\n"
+  },
+  {
+    "id": "l05",
+    "ok": true,
+    "warnings": "",
+    "expected": "3\n",
+    "actual": "3\n"
+  },
+  {
+    "id": "l06",
+    "ok": true,
+    "warnings": "",
+    "expected": "Passed\n",
+    "actual": "Passed\n"
+  },
+  {
+    "id": "l07",
+    "ok": true,
+    "warnings": "",
+    "expected": "15\n",
+    "actual": "15\n"
+  },
+  {
+    "id": "l08",
+    "ok": true,
+    "warnings": "",
+    "expected": "321\n",
+    "actual": "321\n"
+  },
+  {
+    "id": "l09",
+    "ok": true,
+    "warnings": "",
+    "expected": "36\n",
+    "actual": "36\n"
+  },
+  {
+    "id": "l10",
+    "ok": true,
+    "warnings": "",
+    "expected": "24\n",
+    "actual": "24\n"
+  },
+  {
+    "id": "l11",
+    "ok": true,
+    "warnings": "",
+    "expected": "20\n",
+    "actual": "20\n"
+  },
+  {
+    "id": "l12",
+    "ok": true,
+    "warnings": "",
+    "expected": "6\n",
+    "actual": "6\n"
+  },
+  {
+    "id": "l13",
+    "ok": true,
+    "warnings": "",
+    "expected": "3 30\n",
+    "actual": "3 30\n"
+  },
+  {
+    "id": "l14",
+    "ok": true,
+    "warnings": "",
+    "expected": "25\n",
+    "actual": "25\n"
+  },
+  {
+    "id": "l15",
+    "ok": true,
+    "warnings": "",
+    "expected": "Out of range\n",
+    "actual": "Out of range\n"
+  },
+  {
+    "id": "l16",
+    "ok": true,
+    "warnings": "",
+    "expected": "20\n",
+    "actual": "20\n"
+  },
+  {
+    "id": "l17",
+    "ok": true,
+    "warnings": "",
+    "expected": "11\n",
+    "actual": "11\n"
+  },
+  {
+    "id": "l18",
+    "ok": true,
+    "warnings": "",
+    "expected": "42\n",
+    "actual": "42\n"
+  },
+  {
+    "id": "l19",
+    "ok": true,
+    "warnings": "",
+    "expected": "open\nwork\nclose\ndone\n",
+    "actual": "open\nwork\nclose\ndone\n"
+  },
+  {
+    "id": "l20",
+    "ok": true,
+    "warnings": "",
+    "expected": "42\n",
+    "actual": "42\n"
+  },
+  {
+    "id": "l21",
+    "ok": true,
+    "warnings": "",
+    "expected": "1\n",
+    "actual": "1\n"
+  },
+  {
+    "id": "l22",
+    "ok": true,
+    "warnings": "",
+    "expected": "15\n",
+    "actual": "15\n"
+  },
+  {
+    "id": "l23",
+    "ok": true,
+    "warnings": "",
+    "expected": "false 0\n",
+    "actual": "false 0\n"
+  },
+  {
+    "id": "l24",
+    "ok": true,
+    "warnings": "",
+    "expected": "20\n",
+    "actual": "20\n"
+  },
+  {
+    "id": "l25",
+    "ok": true,
+    "warnings": "",
+    "expected": "8 5\n",
+    "actual": "8 5\n"
+  },
+  {
+    "id": "l26",
+    "ok": true,
+    "warnings": "",
+    "expected": "12\n",
+    "actual": "12\n"
+  },
+  {
+    "id": "l27",
+    "ok": true,
+    "warnings": "",
+    "expected": "123\n",
+    "actual": "123\n"
+  },
+  {
+    "id": "l28",
+    "ok": true,
+    "warnings": "",
+    "expected": "2\n",
+    "actual": "2\n"
+  },
+  {
+    "id": "l29",
+    "ok": true,
+    "warnings": "",
+    "expected": "30\n",
+    "actual": "30\n"
+  },
+  {
+    "id": "l30",
+    "ok": true,
+    "warnings": "",
+    "expected": "Invalid index\n",
+    "actual": "Invalid index\n"
+  },
+  {
+    "id": "l31",
+    "ok": true,
+    "warnings": "",
+    "expected": "true\n",
+    "actual": "true\n"
+  },
+  {
+    "id": "l32",
+    "ok": true,
+    "warnings": "",
+    "expected": "4660\n",
+    "actual": "4660\n"
+  },
+  {
+    "id": "l33",
+    "ok": true,
+    "warnings": "",
+    "expected": "true\n",
+    "actual": "true\n"
+  },
+  {
+    "id": "l34",
+    "ok": true,
+    "warnings": "",
+    "expected": "11\n",
+    "actual": "11\n"
+  },
+  {
+    "id": "l35",
+    "ok": true,
+    "warnings": "",
+    "expected": "42\n",
+    "actual": "42\n"
+  },
+  {
+    "id": "l36",
+    "ok": true,
+    "warnings": "",
+    "expected": "step 1: 1\nstep 2: 3\nstep 3: 6\n",
+    "actual": "step 1: 1\nstep 2: 3\nstep 3: 6\n"
+  },
+  {
+    "id": "l37",
+    "ok": true,
+    "warnings": "",
+    "expected": "55\n",
+    "actual": "55\n"
+  },
+  {
+    "id": "l38",
+    "ok": true,
+    "warnings": "",
+    "expected": "Version 1\n",
+    "actual": "Version 1\n"
+  },
+  {
+    "id": "l39",
+    "ok": true,
+    "warnings": "",
+    "expected": "42\n",
+    "actual": "42\n"
+  },
+  {
+    "id": "l40",
+    "ok": true,
+    "warnings": "",
+    "expected": "Total: 90\nAverage: 30\n",
+    "actual": "Total: 90\nAverage: 30\n"
+  }
+]
