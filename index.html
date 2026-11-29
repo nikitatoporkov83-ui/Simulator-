@@ -15,46 +15,52 @@
     .output{margin-top:36px;border:1px solid var(--line);border-radius:23px;overflow:hidden;background:var(--term)}.outhead{padding:20px 29px;border-bottom:1px solid var(--line2);color:#aebfdd;font:1.1rem ui-monospace,monospace}.out{margin:0;min-height:190px;padding:35px;color:#c6f6e7;font:24px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre-wrap}.note{display:none;margin-top:18px;border-radius:15px;padding:14px 18px}.note.ok{display:block;color:#c6f9e8;background:#104039;border:1px solid #287c68}.note.no{display:block;color:#ffd2da;background:#3c1d2b;border:1px solid #89405a}
     .cards{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:36px}.card{border:1px solid var(--line);border-radius:24px;padding:29px;background:#15233d}.card h2{margin:0 0 15px;font-size:1.4rem}.card p{margin:0;color:var(--muted);font-size:1.06rem}.card code{color:var(--blue);background:#1d3355;border-radius:6px;padding:2px 6px;font:inherit}
     @media(max-width:700px){.page{padding:22px 14px}.head{height:58px;padding:0 20px}.editor{font-size:18px;padding:27px 24px;min-height:340px}.editorwrap{min-height:340px}.actions{padding:20px;gap:12px;min-height:unset}.status{margin-left:0;width:100%;font-size:1rem}.out{font-size:18px;padding:27px;min-height:145px}.cards{grid-template-columns:1fr;gap:16px}.filename{font-size:1.05rem}header{align-items:flex-start;flex-direction:column}}
-  </style>
+  [hidden]{display:none!important}\n  </style>
 </head>
 <body>
 <main class="page">
   <header><div class="brand"><b>&lt;/&gt;</b> Simulator · C++ Lab</div><div class="safe">● Учебная локальная симуляция</div></header>
   <h1>Найди ошибку.<br>Напиши ответ на C++.</h1>
   <p class="lead">В этой задаче нет настоящих сайтов, аккаунтов или паролей — только безопасная модель, в которой можно научиться замечать ошибку логики.</p>
-  <p class="task"><b>Задание:</b> Python-программа открывает отладочный режим до отказа в доступе. Напиши C++-программу, которая выведет тестовый токен, начинающийся с <code>debug-</code>.</p>
+  <p class="task" id="task"><b>Задание:</b> Python-программа открывает отладочный режим до отказа в доступе. Напиши C++-программу, которая выведет тестовый токен, начинающийся с <code>debug-</code>.</p>
   <div class="chips"><span class="chip">Подсказка: текст пишется в кавычках</span><span class="chip">Команда вывода: <code>std::cout</code></span></div>
   <section class="terminal">
     <div class="head"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span class="filename">main.cpp</span></div>
-    <div class="editorwrap"><textarea id="code" class="editor" spellcheck="false">#include &lt;iostream&gt;
-
-int main() {
-    std::cout &lt;&lt; "debug-student";
-    return 0;
-}</textarea></div>
-    <div class="actions"><button id="run" class="primary">Запустить</button><button id="reset" class="secondary">Вернуть пример</button><span id="status" class="status">Готов к запуску</span></div>
+    <div class="editorwrap"><textarea id="code" class="editor" spellcheck="false" aria-label="Введи код C++ вручную" placeholder="Напиши код здесь..."></textarea></div>
+    <div class="actions"><button id="run" class="primary">Запустить</button><button id="example" class="secondary" aria-expanded="false">Посмотреть пример</button><button id="next" class="secondary" hidden>Следующий уровень</button><span id="status" class="status">Готов к запуску</span></div>
   </section>
+  <section id="example-box" class="output" hidden><div class="outhead">ПРИМЕР ДЛЯ ПРОСМОТРА</div><pre id="example-code" class="out"></pre></section>
   <section class="output"><div class="outhead">ВЫВОД ПРОГРАММЫ</div><pre id="out" class="out">$ Нажми «Запустить», чтобы увидеть результат.</pre></section>
   <div id="note" class="note"></div>
   <section class="cards"><article class="card"><h2>Как это работает?</h2><p><code>main</code> — точка старта программы. <code>std::cout</code> отправляет текст в окно вывода. В этой модели симулятор проверяет только строку, которую выводит твой код.</p></article><article class="card"><h2>Твоя цель</h2><p>Выведи строку, которая начинается с <code>debug-</code>, и посмотри, как учебная модель показывает диагностическую подсказку.</p></article></section>
 </main>
 <script>
-  const code=document.querySelector('#code'),out=document.querySelector('#out'),status=document.querySelector('#status'),note=document.querySelector('#note');
-  const starter=code.value;
-  const show=(text,type)=>{note.textContent=text;note.className='note '+type};
-  document.querySelector('#run').addEventListener('click',()=>{
-    const source=code.value;status.textContent='Проверяем…';note.className='note';
-    setTimeout(()=>{
-      if(!/int\s+main\s*\(/.test(source)){out.textContent='$ Ошибка: не найдена функция main().';status.textContent='Нужна правка';show('Добавь функцию int main() — с неё начинается программа C++.','no');return}
-      const match=source.match(/(?:std::)?cout\s*<<\s*"([^"]*)"/);
-      if(!match){out.textContent='$ Симулятор не нашёл текст, который выводит std::cout.';status.textContent='Нужна правка';show('Выведи строку через std::cout << "…";','no');return}
-      const token=match[1];
-      if(token.startsWith('debug-')){out.textContent='$ ./main\nОтправлено: '+token+'\nhint: LAB-742\n\n✓ Уровень пройден: диагностическая утечка найдена.';status.textContent='Выполнено успешно';show('Отлично! Ты заметил проблему: отладочная ветка доступна до отказа в доступе. В настоящем приложении отладку отключают вне разработки и не выдают секреты в сообщениях.','ok')}
-      else {out.textContent='$ ./main\nОтправлено: '+token+'\nДоступ запрещён';status.textContent='Попробуй ещё';show('Подсказка: в этой учебной модели текст должен начинаться с debug-.','no')}
-    },260);
-  });
-  document.querySelector('#reset').addEventListener('click',()=>{code.value=starter;out.textContent='$ Нажми «Запустить», чтобы увидеть результат.';status.textContent='Пример восстановлен';note.className='note'});
-  code.addEventListener('keydown',e=>{if(e.key==='Tab'){e.preventDefault();const p=code.selectionStart;code.value=code.value.slice(0,p)+'    '+code.value.slice(code.selectionEnd);code.selectionStart=code.selectionEnd=p+4}});
+const code=document.querySelector('#code'),out=document.querySelector('#out'),status=document.querySelector('#status'),note=document.querySelector('#note'),next=document.querySelector('#next'),example=document.querySelector('#example'),box=document.querySelector('#example-box');
+const levels=[
+ {task:'Уровень 1: напиши программу, которая выводит тестовый токен debug-student.', token:'debug-student', explanation:'Отладочный токен открывает подсказку в учебной модели.'},
+ {task:'Уровень 2: напиши программу, которая выводит LAB-742 — код из диагностической подсказки.', token:'LAB-742', explanation:'Теперь ты умеешь выводить другой текст. В реальной программе секреты нельзя показывать в подсказках.'}
+];
+let level=0, completed=false;
+function sample(){return '#include <iostream>\n\nint main() {\n    std::cout << "'+levels[level].token+'";\n    return 0;\n}'}
+function show(t,k){note.textContent=t;note.className='note '+k}
+function refresh(){document.querySelector('#task').textContent=levels[level].task;document.querySelector('#example-code').textContent=sample();code.value='';out.textContent='$ Напиши код и нажми «Запустить».';status.textContent='Жду твой код';note.className='note';box.hidden=true;example.setAttribute('aria-expanded','false');example.textContent='Посмотреть пример';next.hidden=true;completed=false}
+example.addEventListener('click',()=>{box.hidden=!box.hidden;example.setAttribute('aria-expanded',String(!box.hidden));example.textContent=box.hidden?'Посмотреть пример':'Скрыть пример'});
+code.addEventListener('paste',e=>{e.preventDefault();show('Чтобы потренироваться, введи код вручную. Пример можно открыть рядом с редактором.','no')});
+code.addEventListener('drop',e=>{e.preventDefault();show('Введите код вручную, не перетаскивая готовый текст.','no')});
+code.addEventListener('beforeinput',e=>{if(['insertFromPaste','insertFromDrop','insertReplacementText'].includes(e.inputType)){e.preventDefault();show('Попробуй ввести код вручную.','no')}});
+code.addEventListener('input',()=>{if(completed){completed=false;next.hidden=true;status.textContent='Код изменён — проверь его снова'}});
+document.querySelector('#run').addEventListener('click',()=>{
+ const source=code.value;
+ const pattern=/^\s*#\s*include\s*<iostream>\s*int\s+main\s*\(\s*\)\s*\{\s*std\s*::\s*cout\s*<<\s*"([^"\n]*)"\s*;\s*return\s+0\s*;\s*\}\s*$/;
+ const match=source.match(pattern);
+ if(!match){out.textContent='$ Проверь код: скобки, кавычки и точки с запятой.';status.textContent='Нужна правка';show('Открой пример и сравни его со своим кодом. Пробелы и переносы строк могут отличаться.','no');return}
+ if(match[1]!==levels[level].token){out.textContent='$ '+match[1]+'\nПроверь текст в кавычках.';status.textContent='Попробуй ещё';show('Текст должен быть: '+levels[level].token,'no');return}
+ out.textContent='$ '+match[1]+'\n✓ Задание выполнено!';status.textContent='Уровень пройден';completed=true;show(levels[level].explanation,'ok');
+ if(level<levels.length-1)next.hidden=false;else show('Отлично! Оба уровня пройдены.','ok');
+});
+next.addEventListener('click',()=>{if(completed&&level<levels.length-1){level++;refresh();code.focus()}});
+code.addEventListener('keydown',e=>{if(e.key==='Tab'){e.preventDefault();const p=code.selectionStart;code.setRangeText('    ',p,code.selectionEnd,'end');code.dispatchEvent(new Event('input',{bubbles:true}))}});
+refresh();
 </script>
 </body>
 </html>
