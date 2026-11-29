@@ -5,78 +5,56 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Simulator — C++ Security Lab</title>
   <style>
-    :root{--bg:#070b16;--panel:#101a30;--panel2:#080e1d;--line:#263b61;--ink:#edf4ff;--muted:#9aacca;--aqua:#59e2c0;--blue:#6ea8ff;--amber:#f9cb69;--red:#fb8795}
-    *{box-sizing:border-box} body{margin:0;background:radial-gradient(circle at 85% 0,#1d315c 0,transparent 31%),var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
-    .page{max-width:1220px;margin:auto;padding:28px 20px 48px}.top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:30px}.brand{display:flex;gap:12px;align-items:center;font-weight:850;font-size:1.15rem}.logo{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:linear-gradient(135deg,var(--aqua),var(--blue));color:#07101c;font:900 17px ui-monospace,monospace}.safe{border:1px solid #42634e;background:#112a25;color:#b8f4dd;border-radius:999px;padding:6px 11px;font-size:.83rem}
-    h1{margin:0;font-size:clamp(2rem,5vw,3.25rem);line-height:1.04;letter-spacing:-.055em}.lead{max-width:730px;color:var(--muted);margin:12px 0 25px;font-size:1.05rem}.pill{display:inline-flex;align-items:center;gap:8px;background:#162441;border:1px solid #2e4671;border-radius:999px;color:#d6e5ff;padding:7px 11px;font-size:.88rem}.pill b{color:var(--amber)}
-    .layout{display:grid;grid-template-columns:320px minmax(0,1fr);gap:18px;margin-top:22px}.card{background:rgba(16,26,48,.94);border:1px solid var(--line);border-radius:18px;box-shadow:0 16px 42px rgba(0,0,0,.22)}.side{padding:18px}.eyebrow{font-size:.72rem;letter-spacing:.11em;text-transform:uppercase;color:#7f94ba;font-weight:800}.level{width:100%;text-align:left;background:#19325a;border:1px solid #4876ba;color:#fff;border-radius:13px;margin-top:13px;padding:13px;cursor:pointer;font:inherit}.level small{display:block;color:#b5c8e9;margin-top:3px}.locked{opacity:.43;cursor:not-allowed;background:#111c32;border-color:#273857}.rules{margin:22px 0 0;padding:0;list-style:none;color:var(--muted);font-size:.9rem}.rules li{padding:8px 0;border-top:1px solid #223554}.rules li:first-child{border-top:0}.rules b{color:var(--aqua)}
-    .work{padding:22px}.task{border-left:4px solid var(--aqua);padding:2px 0 2px 14px;margin-bottom:17px}.task h2{margin:0;font-size:1.25rem}.task p{color:var(--muted);margin:6px 0 0}.columns{display:grid;grid-template-columns:1fr 1fr;gap:16px}.window{overflow:hidden;border:1px solid #30496e;border-radius:14px;background:var(--panel2)}.whead{height:40px;display:flex;align-items:center;gap:7px;padding:0 13px;border-bottom:1px solid #253b5e;color:#a6b9da;font:.78rem ui-monospace,monospace}.dot{width:9px;height:9px;border-radius:50%;background:#fa8190}.dot:nth-child(2){background:#f4c566}.dot:nth-child(3){background:#50d7aa}.whead span{margin-left:6px}.code{margin:0;padding:16px;min-height:263px;overflow:auto;color:#d9e7ff;font:13px/1.62 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre}.kw{color:#b99cff}.str{color:#83e9bb}.com{color:#7285a9}.editor{width:100%;min-height:263px;resize:vertical;background:var(--panel2);color:#e3edff;border:0;outline:0;padding:16px;font:14px/1.62 ui-monospace,SFMono-Regular,Consolas,monospace;tab-size:4}.actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:13px;border-top:1px solid #253b5e}.run{border:0;border-radius:10px;padding:10px 15px;background:var(--aqua);color:#06201c;font-weight:850;cursor:pointer}.run:hover{filter:brightness(1.12)}.reset{border:0;border-radius:10px;padding:10px 13px;background:#203a62;color:#ddebff;font-weight:750;cursor:pointer}.status{margin-left:auto;color:var(--muted);font-size:.84rem}.console{margin-top:17px;overflow:hidden;border:1px solid #30496e;border-radius:14px;background:#050914}.out{padding:15px;min-height:105px;margin:0;color:#c4f7e5;font:14px/1.6 ui-monospace,monospace;white-space:pre-wrap}.answer{display:none;margin-top:16px;padding:13px 15px;border-radius:13px}.answer.ok{display:block;background:#10362e;color:#bcf5e1;border:1px solid #28775f}.answer.no{display:block;background:#3b1a27;color:#ffd1d7;border:1px solid #86334b}.footnote{margin-top:14px;color:#8195b9;font-size:.84rem}.footnote b{color:#c9d9f2}
-    @media(max-width:840px){.layout{grid-template-columns:1fr}.columns{grid-template-columns:1fr}.side{display:grid;grid-template-columns:1fr 1fr;gap:10px}.side .eyebrow,.side .rules{grid-column:1/-1}.level{margin:0}}@media(max-width:520px){.page{padding:20px 14px}.top{align-items:flex-start;flex-direction:column}.side{display:block}.level{margin-top:12px}.status{margin-left:0;width:100%}}
+    :root{--bg:#111d35;--term:#070e1d;--line:#314a70;--line2:#203651;--ink:#e6eeff;--muted:#aebddb;--blue:#8cc0ff;--aqua:#59e2d1;--pink:#ef5b8f;--yellow:#ffbf3d;--green:#32d29a}
+    *{box-sizing:border-box} body{margin:0;min-height:100vh;background:radial-gradient(850px 470px at 88% -5%,#203c68 0,transparent 58%),var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}.page{max-width:1240px;margin:auto;padding:30px 20px 54px}
+    header{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:28px}.brand{font-weight:800;font-size:1.18rem;letter-spacing:-.02em}.brand b{color:var(--aqua)}.safe{padding:7px 11px;border:1px solid #347064;border-radius:999px;background:#12352f;color:#bbf7e9;font-size:.84rem}
+    h1{font-size:clamp(2rem,4vw,3.15rem);line-height:1.06;letter-spacing:-.05em;margin:0}.lead{max-width:800px;margin:11px 0 18px;color:var(--muted);font-size:1.08rem}.task{border-left:4px solid var(--aqua);padding:3px 0 3px 15px;margin:27px 0 17px;font-size:1.05rem}.task b{color:#fff}.chips{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:35px}.chip{padding:7px 18px;border-radius:999px;border:1px solid var(--line);background:#172b4b;color:#cfddf8}.chip code{color:var(--blue);font:inherit}
+    .terminal{border:1px solid var(--line);border-radius:23px;overflow:hidden;background:var(--term);box-shadow:0 18px 42px #07101e77}.head{height:66px;display:flex;align-items:center;gap:10px;padding:0 28px;border-bottom:1px solid var(--line2)}.dot{height:15px;width:15px;border-radius:50%;background:#fe7479}.dot:nth-child(2){background:var(--yellow)}.dot:nth-child(3){background:#35d39e}.filename{margin-left:17px;color:#b9c8e5;font:700 1.28rem ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:.02em}
+    .editorwrap{position:relative;min-height:405px;background:linear-gradient(90deg,#0a1223,#080e1c)}.editorwrap::before{content:"";position:absolute;inset:0;background-image:linear-gradient(#ffffff03 1px,transparent 1px);background-size:100% 33px;pointer-events:none}.editor{position:relative;display:block;width:100%;min-height:405px;resize:vertical;border:0;outline:0;padding:38px;color:#d9e6ff;background:transparent;font:24px/1.62 ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;tab-size:4;caret-color:var(--pink)}.editor::selection{background:#30558c}
+    .actions{display:flex;align-items:center;flex-wrap:wrap;gap:20px;min-height:122px;padding:28px;border-top:1px solid var(--line2);background:#091224}.primary,.secondary{border:0;border-radius:20px;padding:17px 28px;font:700 1rem inherit;cursor:pointer}.primary{background:var(--aqua);color:#05201b}.primary:hover{filter:brightness(1.08)}.secondary{background:#24487b;color:#d4e5ff}.secondary:hover{background:#2d5792}.status{margin-left:auto;color:#adbedb;font-size:1.12rem}
+    .output{margin-top:36px;border:1px solid var(--line);border-radius:23px;overflow:hidden;background:var(--term)}.outhead{padding:20px 29px;border-bottom:1px solid var(--line2);color:#aebfdd;font:1.1rem ui-monospace,monospace}.out{margin:0;min-height:190px;padding:35px;color:#c6f6e7;font:24px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre-wrap}.note{display:none;margin-top:18px;border-radius:15px;padding:14px 18px}.note.ok{display:block;color:#c6f9e8;background:#104039;border:1px solid #287c68}.note.no{display:block;color:#ffd2da;background:#3c1d2b;border:1px solid #89405a}
+    .cards{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:36px}.card{border:1px solid var(--line);border-radius:24px;padding:29px;background:#15233d}.card h2{margin:0 0 15px;font-size:1.4rem}.card p{margin:0;color:var(--muted);font-size:1.06rem}.card code{color:var(--blue);background:#1d3355;border-radius:6px;padding:2px 6px;font:inherit}
+    @media(max-width:700px){.page{padding:22px 14px}.head{height:58px;padding:0 20px}.editor{font-size:18px;padding:27px 24px;min-height:340px}.editorwrap{min-height:340px}.actions{padding:20px;gap:12px;min-height:unset}.status{margin-left:0;width:100%;font-size:1rem}.out{font-size:18px;padding:27px;min-height:145px}.cards{grid-template-columns:1fr;gap:16px}.filename{font-size:1.05rem}header{align-items:flex-start;flex-direction:column}}
   </style>
 </head>
 <body>
 <main class="page">
-  <header class="top"><div class="brand"><div class="logo">&lt;/&gt;</div>Simulator · C++ Security Lab</div><div class="safe">● Локальная учебная симуляция</div></header>
-  <section><span class="pill">Уровень <b>01</b> · Логическая ошибка</span><h1>Найди ошибку.<br>Напиши ответ на C++.</h1><p class="lead">Здесь нет реального сервера, аккаунтов или паролей. Ты изучаешь, как заметить слабую логику в игрушечной Python-программе и проверить своё решение через безопасный симулятор.</p></section>
-  <section class="layout">
-    <aside class="card side"><div class="eyebrow">Маршрут</div>
-      <button class="level">01. Debug-утечка<small>Открыт · 10 минут</small></button>
-      <button class="level locked" aria-disabled="true">02. Неверная проверка роли<small>Скоро</small></button>
-      <button class="level locked" aria-disabled="true">03. Валидация ввода<small>Скоро</small></button>
-      <ul class="rules"><li><b>Только симулятор.</b> Не применяй это к сайтам или чужим программам.</li><li>Читай код медленно: ошибка часто в порядке условий.</li><li>Решение — маленькая программа на C++.</li></ul>
-    </aside>
-    <section class="card work">
-      <div class="task"><h2>Задание: найди диагностический ключ</h2><p>Python-код ниже случайно оставляет режим отладки доступным всем. Пойми, какой ввод вернёт подсказку. Затем напиши C++-программу, которая выведет этот ввод.</p></div>
-      <div class="columns">
-        <div class="window"><div class="whead"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span>target.py · учебная цель</span></div><pre class="code"><span class="com"># Это игрушечный пример, не сервер</span>
-<span class="kw">RESET_CODE</span> = <span class="str">"LAB-742"</span>
-
-<span class="kw">def</span> login(user, token):
-    <span class="kw">if</span> user == <span class="str">"student"</span> <span class="kw">and</span> token == <span class="str">"lesson-pass"</span>:
-        <span class="kw">return</span> <span class="str">"Добро пожаловать"</span>
-
-    <span class="com"># Ошибка: отладка доступна до отказа</span>
-    <span class="kw">if</span> token.startswith(<span class="str">"debug-"</span>):
-        <span class="kw">return</span> <span class="str">"hint: "</span> + RESET_CODE
-
-    <span class="kw">return</span> <span class="str">"Доступ запрещён"</span></pre></div>
-        <div class="window"><div class="whead"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span>solution.cpp</span></div><textarea id="code" class="editor" spellcheck="false">#include &lt;iostream&gt;
+  <header><div class="brand"><b>&lt;/&gt;</b> Simulator · C++ Lab</div><div class="safe">● Учебная локальная симуляция</div></header>
+  <h1>Найди ошибку.<br>Напиши ответ на C++.</h1>
+  <p class="lead">В этой задаче нет настоящих сайтов, аккаунтов или паролей — только безопасная модель, в которой можно научиться замечать ошибку логики.</p>
+  <p class="task"><b>Задание:</b> Python-программа открывает отладочный режим до отказа в доступе. Напиши C++-программу, которая выведет тестовый токен, начинающийся с <code>debug-</code>.</p>
+  <div class="chips"><span class="chip">Подсказка: текст пишется в кавычках</span><span class="chip">Команда вывода: <code>std::cout</code></span></div>
+  <section class="terminal">
+    <div class="head"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span class="filename">main.cpp</span></div>
+    <div class="editorwrap"><textarea id="code" class="editor" spellcheck="false">#include &lt;iostream&gt;
 
 int main() {
-    // Напечатай нужный токен
-    std::cout &lt;&lt; "..." &lt;&lt; std::endl;
+    std::cout &lt;&lt; "debug-student";
     return 0;
-}</textarea><div class="actions"><button class="run" id="run">Проверить решение</button><button class="reset" id="reset">Вернуть шаблон</button><span class="status" id="status">Ожидает код</span></div></div>
-      </div>
-      <div class="console"><div class="whead"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span>симулятор вывода</span></div><pre class="out" id="out">$ Готово. Запусти проверку после того, как напишешь ответ.</pre></div>
-      <div id="answer" class="answer"></div>
-      <p class="footnote"><b>Подсказка:</b> посмотри на условие с <code>startswith</code>. Не нужно подбирать пароль — достаточно понять, какой префикс допускает код.</p>
-    </section>
+}</textarea></div>
+    <div class="actions"><button id="run" class="primary">Запустить</button><button id="reset" class="secondary">Вернуть пример</button><span id="status" class="status">Готов к запуску</span></div>
   </section>
+  <section class="output"><div class="outhead">ВЫВОД ПРОГРАММЫ</div><pre id="out" class="out">$ Нажми «Запустить», чтобы увидеть результат.</pre></section>
+  <div id="note" class="note"></div>
+  <section class="cards"><article class="card"><h2>Как это работает?</h2><p><code>main</code> — точка старта программы. <code>std::cout</code> отправляет текст в окно вывода. В этой модели симулятор проверяет только строку, которую выводит твой код.</p></article><article class="card"><h2>Твоя цель</h2><p>Выведи строку, которая начинается с <code>debug-</code>, и посмотри, как учебная модель показывает диагностическую подсказку.</p></article></section>
 </main>
 <script>
-  const code=document.querySelector('#code'),out=document.querySelector('#out'),answer=document.querySelector('#answer'),status=document.querySelector('#status');
-  const template=code.value;
-  function show(text,type){answer.textContent=text;answer.className='answer '+type}
-  function test(){
-    const source=code.value; status.textContent='Симулятор проверяет…';answer.className='answer';
+  const code=document.querySelector('#code'),out=document.querySelector('#out'),status=document.querySelector('#status'),note=document.querySelector('#note');
+  const starter=code.value;
+  const show=(text,type)=>{note.textContent=text;note.className='note '+type};
+  document.querySelector('#run').addEventListener('click',()=>{
+    const source=code.value;status.textContent='Проверяем…';note.className='note';
     setTimeout(()=>{
       if(!/int\s+main\s*\(/.test(source)){out.textContent='$ Ошибка: не найдена функция main().';status.textContent='Нужна правка';show('Добавь функцию int main() — с неё начинается программа C++.','no');return}
-      const printed=source.match(/(?:std::)?cout\s*<<\s*"([^"]*)"/);
-      if(!printed){out.textContent='$ Симулятор не нашёл текст, который выводит std::cout.';status.textContent='Нужна правка';show('Выведи строку через std::cout << "…";','no');return}
-      const token=printed[1];
-      if(token.startsWith('debug-')){
-        out.textContent='$ ./solution\nОтправлено: '+token+'\nhint: LAB-742\n\n✓ Цель достигнута: диагностическая утечка найдена.';
-        status.textContent='Уровень пройден';show('Отлично! Ты заметил, что проверка debug-токена расположена раньше отказа. В настоящем коде такой режим должен быть полностью отключён вне разработки.','ok');
-      } else {
-        out.textContent='$ ./solution\nОтправлено: '+token+'\nДоступ запрещён';
-        status.textContent='Попробуй ещё';show('Почти. Подсказка: токен должен начинаться с debug-. Любое продолжение после дефиса подходит в этой учебной модели.','no');
-      }
-    },300)
-  }
-  document.querySelector('#run').addEventListener('click',test);
-  document.querySelector('#reset').addEventListener('click',()=>{code.value=template;out.textContent='$ Готово. Запусти проверку после того, как напишешь ответ.';status.textContent='Шаблон восстановлен';answer.className='answer'});
-  code.addEventListener('keydown',e=>{if(e.key==='Tab'){e.preventDefault();const p=code.selectionStart;code.value=code.value.slice(0,p)+'    '+code.value.slice(code.selectionEnd);code.selectionStart=code.selectionEnd=p+4}})
+      const match=source.match(/(?:std::)?cout\s*<<\s*"([^"]*)"/);
+      if(!match){out.textContent='$ Симулятор не нашёл текст, который выводит std::cout.';status.textContent='Нужна правка';show('Выведи строку через std::cout << "…";','no');return}
+      const token=match[1];
+      if(token.startsWith('debug-')){out.textContent='$ ./main\nОтправлено: '+token+'\nhint: LAB-742\n\n✓ Уровень пройден: диагностическая утечка найдена.';status.textContent='Выполнено успешно';show('Отлично! Ты заметил проблему: отладочная ветка доступна до отказа в доступе. В настоящем приложении отладку отключают вне разработки и не выдают секреты в сообщениях.','ok')}
+      else {out.textContent='$ ./main\nОтправлено: '+token+'\nДоступ запрещён';status.textContent='Попробуй ещё';show('Подсказка: в этой учебной модели текст должен начинаться с debug-.','no')}
+    },260);
+  });
+  document.querySelector('#reset').addEventListener('click',()=>{code.value=starter;out.textContent='$ Нажми «Запустить», чтобы увидеть результат.';status.textContent='Пример восстановлен';note.className='note'});
+  code.addEventListener('keydown',e=>{if(e.key==='Tab'){e.preventDefault();const p=code.selectionStart;code.value=code.value.slice(0,p)+'    '+code.value.slice(code.selectionEnd);code.selectionStart=code.selectionEnd=p+4}});
 </script>
 </body>
 </html>
