@@ -27,6 +27,8 @@ body{background:#101a23}.page{max-width:1120px}header{background:#ffd01a;color:#
 .mentor-face{background-image:url("mentor-expressions.png");background-color:#263a47;background-size:300% 100%;background-position:0% center;background-repeat:no-repeat}
 .mentor-face.no{background-position:50% center}
 .mentor-face.ok{background-position:100% center}
+
+.mentor-choice{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0 0;color:#cad8de}.mentor-choice button{border:2px solid #45606b;border-radius:12px;background:#203640;color:#ecf4f5;padding:8px 13px;font:inherit;font-weight:700;cursor:pointer}.mentor-choice button[aria-pressed="true"]{border-color:#ffd32a;background:#42503c;color:#fff3ae}.mentor-face{border:0;border-radius:0;background-color:transparent;box-shadow:none;overflow:visible;width:110px;height:110px}.mentor-face:not(.no):not(.ok){animation:mentor-reading 6s ease-in-out infinite}.mentor-face[data-mentor="gabe"]{background-image:url("mentor-gabe.png")}.mentor-face[data-mentor="ada"]{background-image:url("mentor-ada.png")}@keyframes mentor-reading{0%,43%,48%,100%{background-position:0% center;transform:rotate(0)}45%,46%{background-position:100% center;transform:rotate(2deg)}60%{transform:rotate(-2deg)}75%{transform:rotate(1deg)}}@media(max-width:600px){.mentor-face{width:90px;height:90px}}@media(prefers-reduced-motion:reduce){.mentor-face:not(.no):not(.ok){animation:none}}
 </style>
 </head>
 <body>
@@ -35,6 +37,7 @@ body{background:#101a23}.page{max-width:1120px}header{background:#ffd01a;color:#
   <nav class="path" aria-label="Путь обучения"><span class="path-label">Твой путь</span><a href="#task" class="node active" id="path1" aria-label="Уровень 1">1</a><span class="connector"></span><a href="#task" class="node locked" id="path2" aria-label="Уровень 2">2</a></nav>
   <p class="task" id="task"><b>Задание:</b> Python-программа открывает отладочный режим до отказа в доступе. Напиши C++-программу, которая выведет тестовый токен, начинающийся с <code>debug-</code>.</p>
   <div class="chips"><span class="chip">Подсказка: текст пишется в кавычках</span><span class="chip">Команда вывода: <code>std::cout</code></span></div>
+  <div class="mentor-choice" aria-label="Выбор наставника"><span>Твой наставник:</span><button type="button" data-pick="steve" aria-pressed="true">Стив</button><button type="button" data-pick="gabe" aria-pressed="false">Гейб</button><button type="button" data-pick="ada" aria-pressed="false">Ада</button></div>
   <section class="mentor-chat" aria-label="Подсказки наставника"><div id="mentor-face" class="mentor-face" role="img" aria-label="Мультяшный наставник, вдохновлённый Стивом Джобсом"></div><div class="speech" id="mentor-speech" role="status" aria-live="polite">Привет! Я помогу тебе. Напиши код сам, а если понадобится — посмотри пример.</div></section>
   <section class="terminal">
     <div class="head"><i class="dot"></i><i class="dot"></i><i class="dot"></i><span class="filename">main.cpp</span></div>
@@ -48,6 +51,18 @@ body{background:#101a23}.page{max-width:1120px}header{background:#ffd01a;color:#
 </main>
 <script>
 const code=document.querySelector('#code'),out=document.querySelector('#out'),status=document.querySelector('#status'),note=document.querySelector('#note'),next=document.querySelector('#next'),example=document.querySelector('#example'),box=document.querySelector('#example-box');
+const face=document.querySelector('#mentor-face');
+const mentorNames={steve:'Стив',gabe:'Гейб',ada:'Ада'};
+function chooseMentor(name){
+ if(!Object.hasOwn(mentorNames,name)) name='steve';
+ face.dataset.mentor=name;
+ face.setAttribute('aria-label','Наставник: '+mentorNames[name]);
+ document.querySelectorAll('[data-pick]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.pick===name)));
+ try{localStorage.setItem('simulator-mentor-v1',name)}catch(e){}
+}
+document.querySelectorAll('[data-pick]').forEach(button=>button.addEventListener('click',()=>chooseMentor(button.dataset.pick)));
+let initialMentor='steve';try{initialMentor=localStorage.getItem('simulator-mentor-v1')||'steve'}catch(e){}
+chooseMentor(initialMentor);
 const levels=[
  {task:'Напиши программу, которая выводит тестовый токен debug-student.', token:'debug-student', explanation:'Отладочный токен открывает подсказку в учебной модели.'},
  {task:'Напиши программу, которая выводит LAB-742 — код из диагностической подсказки.', token:'LAB-742', explanation:'Теперь ты умеешь выводить другой текст. В реальной программе секреты нельзя показывать в подсказках.'}
