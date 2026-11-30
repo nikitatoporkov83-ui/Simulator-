@@ -11,3 +11,12 @@
 
 /* Keep navigation reachable on short screens. */
 #sidebar{overflow-y:auto}
+
+/* Независимое моргание: изображение и выражение лица не переключаются. */
+.portrait{position:relative}
+.portrait:not(.happy)::before,.portrait:not(.happy)::after{content:"";position:absolute;top:35%;width:8%;height:6%;border-radius:50%;background:#e7a77e;border-bottom:2px solid #49342e;opacity:0;pointer-events:none;animation:mentor-blink 5s infinite}
+.portrait:not(.happy)::before{left:43%}.portrait:not(.happy)::after{left:60%}
+.portrait.ada:not(.happy)::before{left:45%}.portrait.ada:not(.happy)::after{left:62%}
+@keyframes mentor-blink{0%,94%,97%,100%{opacity:0}95%,96%{opacity:1}}
+.mentor-audio{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}.mentor-voice{font:inherit;color:#f6d64a;background:#19292a;border:1px solid #52625b;border-radius:9px;padding:7px 10px;cursor:pointer}.mentor-voice:hover,.mentor-voice:focus-visible{background:#34463c}.mentor-voice-status{font-size:.85rem;color:#b5c4c3}.mentor-spoken-text{white-space:pre-line}
+@media(prefers-reduced-motion:reduce){.portrait::before,.portrait::after{animation:none!important}}
