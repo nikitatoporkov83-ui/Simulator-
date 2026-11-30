@@ -54,3 +54,10 @@
 .mentor-dialogue .new-concept,.code-view .new-concept,.code-view .cpp-word.new-concept{color:#ff7777;font-weight:700;text-decoration-color:#ff7777}
 .concept-key{color:#ff9b9b}
 @media (forced-colors:active){.new-concept{text-decoration:underline}}
+
+/* Раздел игр */
+.games-card{display:grid;grid-template-columns:minmax(220px,300px) minmax(0,1fr);overflow:hidden;background:#1a2425;border:1px solid #42524b;border-radius:18px;max-width:1050px}
+.games-art{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:285px;padding:28px;text-align:center;background:radial-gradient(circle at 50% 25%,#855353,#28203c 55%,#101926);color:#f4d164}
+.games-art span{font-size:3.5rem;line-height:1}.games-art strong{font-size:2rem;line-height:1.05;letter-spacing:.06em}.games-art small{font-size:.7rem;letter-spacing:.14em;color:#d5cab0}
+.games-content{padding:30px}.games-content h2{margin:14px 0;font-size:1.7rem}.games-content p{line-height:1.6}.games-tags{display:flex;gap:8px;flex-wrap:wrap}.games-tags span{border:1px solid #627467;border-radius:100px;padding:5px 10px;color:#d9e4dc;font-size:.8rem}.games-note{color:#bac9c3}.games-content .button-row{margin:20px 0}
+@media(max-width:700px){.games-card{grid-template-columns:1fr}.games-art{min-height:180px}.games-content{padding:22px}}

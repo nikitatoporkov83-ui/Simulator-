@@ -234,7 +234,7 @@
   }
   function intro(label,title,description) { return `<div class="page-intro"><div class="eyebrow">${label}</div><h1>${title}</h1><p>${description}</p></div>`; }
   let route='home', current=null, lessonTab='theory', filter='Все', query='', labTab='pointer', pointerValue=42, bits=42, stackStep=0, endian='little';
-  const views = [['home','home','Обзор'],['levels','scan','Сюжетные уровни'],['transcribe','code','Код с картинки'],['course','book','Мой курс'],['practice','code','Практика'],['lab','flask','Лаборатория'],['book','scan','Карта книги'],['progress','chart','Мой прогресс'],['errors','spark','Ошибки'],['notes','note','Заметки'],['settings','spark','Настройки']];
+  const views = [['home','home','Обзор'],['levels','scan','Сюжетные уровни'],['transcribe','code','Код с картинки'],['course','book','Мой курс'],['games','grid','Игры'],['practice','code','Практика'],['lab','flask','Лаборатория'],['book','scan','Карта книги'],['progress','chart','Мой прогресс'],['errors','spark','Ошибки'],['notes','note','Заметки'],['settings','spark','Настройки']];
   function renderNav() {
     $('#nav').innerHTML = views.map(([id,ico,name])=>`<a class="nav-item ${route===id || (id==='course'&&route==='lesson') || (id==='levels'&&route==='level')?'active':''}" href="#${id}" ${route===id?'aria-current="page"':''}>${icon(ico)}<span>${name}</span>${id==='course'?'<small>40</small>':id==='levels'?'<small>18</small>':id==='errors'&&state.errors.length?'<small>'+state.errors.length+'</small>':''}</a>`).join('');
     $('#page-name').textContent = route==='level'?'Дело '+(Number(location.hash.split('/')[1]?.slice(1))||1):route==='lesson'?'Урок '+current.number:(views.find(v=>v[0]===route)?.[2]||'Обзор');
@@ -322,14 +322,26 @@
     const enabled=window.Mentors.voiceEnabled();
     return `${intro('НАСТРОЙКИ','Настройки','Управляй озвучкой наставников.')}<div class="voice-settings"><div class="eyebrow">ОЗВУЧКА</div><h2>Голос наставника</h2><label class="voice-switch"><span><strong>Озвучивать объяснения и задания</strong><small>Наставник читает текст автоматически, когда открывается урок или подсказка.</small></span><input id="voice-enabled" type="checkbox" role="switch" ${enabled?'checked':''}><span class="switch-track" aria-hidden="true"></span></label><p class="small muted">Голоса зависят от настроек устройства. На некоторых устройствах может потребоваться установить русский голос.</p><p id="voice-settings-status" class="small" role="status"></p></div>`;
   }
+  function gamesPage() {
+    return `${intro('ИГРЫ И ПРАКТИКА','Учись в игре','Исследуй задачи программирования в своём темпе.')}
+    <section class="games-card">
+      <div class="games-art" aria-hidden="true"><span>⚔</span><strong>ELDEN<br>STACK</strong><small>БАШНЯ ПАМЯТИ</small></div>
+      <div class="games-content"><div class="games-tags"><span>5 уровней</span><span>Продвинутый</span><span>Язык C</span></div>
+        <h2>Elden Stack</h2><p>Прыгай по платформам и помогай герою разбираться с указателями, памятью и структурами данных.</p>
+        <p class="games-note">Подойдёт после знакомства с указателями. В игре задания на языке C; проверка ищет нужные элементы в коде и не запускает компилятор.</p>
+        <div class="button-row"><a class="button primary" href="games/elden-stack.html">Играть</a><a class="text-link" href="games/README-Elden-Stack.md" target="_blank" rel="noopener">Об игре и авторе</a></div>
+        <p class="small muted">Управление: стрелки или A/D, прыжок — пробел, W или ↑. Прогресс хранится в этом браузере.</p>
+      </div>
+    </section>`;
+  }
   function render() {
     renderNav();
-    $('#content').innerHTML = ({home,course,lesson,practice:editorPage,lab,book,progress,errors:errorsPage,notes,settings:voiceSettings,levels:campaign.overview,level:()=>campaign.level(location.hash.split('/')[1]),transcribe:()=>campaign.transcribe(location.hash.split('/')[1])}[route]||home)();
+    $('#content').innerHTML = ({home,course,lesson,games:gamesPage,practice:editorPage,lab,book,progress,errors:errorsPage,notes,settings:voiceSettings,levels:campaign.overview,level:()=>campaign.level(location.hash.split('/')[1]),transcribe:()=>campaign.transcribe(location.hash.split('/')[1])}[route]||home)();
   }
   function navigate() {
     const [r,id]=location.hash.slice(1).split('/');
     campaign.stop();
-    route=['levels','level','transcribe','home','course','lesson','practice','lab','book','progress','errors','notes','settings'].includes(r)?r:'home';
+    route=['levels','level','transcribe','home','course','lesson','games','practice','lab','book','progress','errors','notes','settings'].includes(r)?r:'home';
 
     current=byId[id]||byId[state.last];
     if(route==='lesson') { state.last=current.id; save(); lessonTab='theory'; }

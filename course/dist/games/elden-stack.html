@@ -1,0 +1,2055 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Elden Stack — игра про память и язык C</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Courier New', monospace;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            color: #fff;
+            overflow: hidden;
+            height: 100vh;
+        }
+
+        .game-container {
+            display: flex;
+            height: 100vh;
+            position: relative;
+        }
+
+        .game-area {
+            flex: 2;
+            background: linear-gradient(180deg, #0f3460 0%, #1a1a2e 100%);
+            position: relative;
+            overflow: hidden;
+            border-right: 3px solid #e94560;
+        }
+
+        .code-area {
+            flex: 1;
+            background: #16213e;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            border-left: 3px solid #e94560;
+        }
+
+        .hud {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            right: 20px;
+            display: flex;
+            justify-content: space-between;
+            z-index: 100;
+            font-size: 14px;
+        }
+
+        .hud-item {
+            background: rgba(0, 0, 0, 0.8);
+            padding: 10px 15px;
+            border: 2px solid #e94560;
+            border-radius: 5px;
+            box-shadow: 0 0 10px rgba(233, 69, 96, 0.5);
+        }
+
+        .health-bar {
+            display: flex;
+            gap: 5px;
+            align-items: center;
+        }
+
+        .heart {
+            color: #e94560;
+            font-size: 20px;
+        }
+
+        .level-info {
+            text-align: center;
+        }
+
+        .level-title {
+            font-size: 18px;
+            color: #e94560;
+            font-weight: bold;
+            text-shadow: 0 0 10px rgba(233, 69, 96, 0.8);
+        }
+
+        .game-canvas {
+            position: absolute;
+            top: 100px;
+            left: 50px;
+            right: 50px;
+            bottom: 50px;
+            background: 
+                radial-gradient(2px 2px at 20% 30%, white, transparent),
+                radial-gradient(2px 2px at 60% 70%, white, transparent),
+                radial-gradient(1px 1px at 50% 50%, white, transparent),
+                radial-gradient(1px 1px at 80% 10%, white, transparent),
+                radial-gradient(2px 2px at 90% 60%, white, transparent),
+                radial-gradient(1px 1px at 33% 80%, white, transparent),
+                radial-gradient(1px 1px at 70% 20%, white, transparent),
+                linear-gradient(180deg, #0a1128 0%, #1a1a2e 100%);
+            background-size: 200% 200%;
+            background-position: 0% 0%, 40% 60%, 50% 50%, 80% 10%, 90% 60%, 33% 80%, 70% 20%, 100% 100%;
+        }
+
+        .platform {
+            position: absolute;
+            background: linear-gradient(180deg, #533483 0%, #3d2463 100%);
+            border: 2px solid #8b5cf6;
+            box-shadow: 0 0 15px rgba(139, 92, 246, 0.3);
+        }
+
+        .spike {
+            position: absolute;
+            width: 0;
+            height: 0;
+            border-left: 15px solid transparent;
+            border-right: 15px solid transparent;
+            border-bottom: 30px solid #e94560;
+            filter: drop-shadow(0 0 5px rgba(233, 69, 96, 0.8));
+        }
+
+        .door {
+            position: absolute;
+            width: 60px;
+            height: 80px;
+            background: linear-gradient(180deg, #ffd700 0%, #ffaa00 100%);
+            border: 3px solid #ff8c00;
+            border-radius: 10px 10px 0 0;
+            box-shadow: 0 0 20px rgba(255, 215, 0, 0.6);
+            animation: doorPulse 2s infinite;
+        }
+
+        @keyframes doorPulse {
+            0%, 100% { box-shadow: 0 0 20px rgba(255, 215, 0, 0.6); }
+            50% { box-shadow: 0 0 40px rgba(255, 215, 0, 1); }
+        }
+
+        .player {
+            position: absolute;
+            width: 40px;
+            height: 60px;
+            background: linear-gradient(180deg, #00d4ff 0%, #0099cc 100%);
+            border: 2px solid #00ffff;
+            border-radius: 5px;
+            transition: left 0.1s, top 0.1s;
+            box-shadow: 0 0 15px rgba(0, 212, 255, 0.6);
+        }
+
+        .player::before {
+            content: '👤';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 30px;
+        }
+
+        .code-editor {
+            flex: 1;
+            background: #0d1117;
+            border: 2px solid #e94560;
+            border-radius: 5px;
+            padding: 15px;
+            font-family: 'Courier New', monospace;
+            color: #c9d1d9;
+            resize: none;
+            font-size: 14px;
+            line-height: 1.6;
+            box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.5);
+        }
+
+        .code-editor:focus {
+            outline: none;
+            border-color: #00d4ff;
+            box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.5), 0 0 10px rgba(0, 212, 255, 0.5);
+        }
+
+        .challenge-info {
+            background: rgba(0, 0, 0, 0.8);
+            padding: 15px;
+            border: 2px solid #e94560;
+            border-radius: 5px;
+            margin-bottom: 15px;
+            box-shadow: 0 0 10px rgba(233, 69, 96, 0.3);
+        }
+
+        .challenge-title {
+            color: #e94560;
+            font-size: 16px;
+            font-weight: bold;
+            margin-bottom: 10px;
+            text-shadow: 0 0 5px rgba(233, 69, 96, 0.8);
+        }
+
+        .challenge-description {
+            font-size: 13px;
+            line-height: 1.5;
+            color: #c9d1d9;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        button {
+            flex: 1;
+            background: linear-gradient(135deg, #e94560 0%, #c92a49 100%);
+            color: white;
+            border: none;
+            padding: 12px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            font-weight: bold;
+            transition: all 0.3s;
+            box-shadow: 0 4px 15px rgba(233, 69, 96, 0.4);
+        }
+
+        button:hover {
+            background: linear-gradient(135deg, #ff5577 0%, #e94560 100%);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(233, 69, 96, 0.6);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        .hint-button {
+            background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%);
+            box-shadow: 0 4px 15px rgba(139, 92, 246, 0.4);
+        }
+
+        .hint-button:hover {
+            background: linear-gradient(135deg, #a78bfa 0%, #8b5cf6 100%);
+            box-shadow: 0 6px 20px rgba(139, 92, 246, 0.6);
+        }
+
+        .hint-display {
+            background: rgba(139, 92, 246, 0.15);
+            border: 2px solid #8b5cf6;
+            border-radius: 8px;
+            padding: 15px;
+            margin-top: 15px;
+            animation: slideIn 0.3s ease-out;
+        }
+
+        .hint-display-header {
+            color: #8b5cf6;
+            font-weight: bold;
+            font-size: 14px;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .hint-display-text {
+            color: #c9d1d9;
+            font-size: 13px;
+            line-height: 1.6;
+            background: rgba(0, 0, 0, 0.3);
+            padding: 12px;
+            border-radius: 5px;
+            border-left: 3px solid #8b5cf6;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .output {
+            background: #0d1117;
+            border: 2px solid #8b5cf6;
+            border-radius: 5px;
+            padding: 10px;
+            margin-top: 15px;
+            min-height: 80px;
+            font-size: 12px;
+            color: #00ff00;
+            font-family: 'Courier New', monospace;
+            box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.5);
+        }
+
+        .output-title {
+            color: #8b5cf6;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+
+        .controls-info {
+            position: absolute;
+            bottom: 20px;
+            left: 50px;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 10px 15px;
+            border: 2px solid #8b5cf6;
+            border-radius: 5px;
+            font-size: 12px;
+            z-index: 100;
+        }
+
+        .controls-info span {
+            color: #00d4ff;
+            font-weight: bold;
+        }
+
+        .particle {
+            position: absolute;
+            width: 4px;
+            height: 4px;
+            background: #00d4ff;
+            border-radius: 50%;
+            pointer-events: none;
+            animation: particleFloat 2s infinite;
+        }
+
+        @keyframes particleFloat {
+            0% { transform: translateY(0) scale(1); opacity: 1; }
+            100% { transform: translateY(-50px) scale(0); opacity: 0; }
+        }
+
+        /* Login Modal Styles */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.9);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            animation: fadeIn 0.3s ease-out;
+        }
+
+        .modal-overlay.hidden {
+            display: none;
+        }
+
+        .login-modal {
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            border: 3px solid #e94560;
+            border-radius: 15px;
+            padding: 40px;
+            max-width: 450px;
+            width: 90%;
+            box-shadow: 0 0 50px rgba(233, 69, 96, 0.6);
+            animation: slideUp 0.4s ease-out;
+        }
+
+        @keyframes slideUp {
+            from { transform: translateY(50px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .login-header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .login-title {
+            font-size: 32px;
+            color: #e94560;
+            text-shadow: 0 0 20px rgba(233, 69, 96, 0.8);
+            margin-bottom: 10px;
+        }
+
+        .login-subtitle {
+            font-size: 14px;
+            color: #8b5cf6;
+        }
+
+        .feature-list {
+            background: rgba(139, 92, 246, 0.1);
+            border: 1px solid #8b5cf6;
+            border-radius: 8px;
+            padding: 15px;
+            margin: 20px 0;
+            font-size: 13px;
+        }
+
+        .feature-list ul {
+            list-style: none;
+            padding: 0;
+            margin: 10px 0 0 0;
+        }
+
+        .feature-list li {
+            padding: 5px 0;
+            color: #c9d1d9;
+        }
+
+        .feature-list li::before {
+            content: '✓ ';
+            color: #00d4ff;
+            font-weight: bold;
+            margin-right: 8px;
+        }
+
+        .username-generator {
+            background: rgba(0, 0, 0, 0.4);
+            border: 2px solid #00d4ff;
+            border-radius: 10px;
+            padding: 20px;
+            text-align: center;
+        }
+
+        .username-display {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 15px;
+            margin-bottom: 15px;
+            padding: 15px;
+            background: rgba(0, 212, 255, 0.1);
+            border-radius: 8px;
+        }
+
+        .username-avatar {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #00d4ff 0%, #0099cc 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 28px;
+            border: 3px solid #00d4ff;
+        }
+
+        .username-text {
+            font-size: 20px;
+            font-weight: bold;
+            color: #00d4ff;
+            text-shadow: 0 0 10px rgba(0, 212, 255, 0.5);
+        }
+
+        .regenerate-btn {
+            background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%);
+            color: white;
+            border: 2px solid #8b5cf6;
+            padding: 12px 24px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            font-weight: bold;
+            transition: all 0.3s;
+            box-shadow: 0 4px 15px rgba(139, 92, 246, 0.4);
+        }
+
+        .regenerate-btn:hover {
+            background: linear-gradient(135deg, #a78bfa 0%, #8b5cf6 100%);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(139, 92, 246, 0.6);
+        }
+
+        .start-btn {
+            background: linear-gradient(135deg, #00d4ff 0%, #0099cc 100%);
+            border-color: #00d4ff;
+            width: 100%;
+            margin-top: 20px;
+        }
+
+        .start-btn:hover {
+            background: linear-gradient(135deg, #33ddff 0%, #00d4ff 100%);
+        }
+
+        .user-profile {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 8px 15px;
+            border: 2px solid #00d4ff;
+            border-radius: 25px;
+            z-index: 100;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .user-profile:hover {
+            background: rgba(0, 212, 255, 0.1);
+            box-shadow: 0 0 15px rgba(0, 212, 255, 0.4);
+        }
+
+        .user-profile.hidden {
+            display: none;
+        }
+
+        .user-avatar {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            border: 2px solid #00d4ff;
+            background: linear-gradient(135deg, #00d4ff 0%, #0099cc 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+        }
+
+        .user-name {
+            font-size: 14px;
+            color: #00d4ff;
+            max-width: 150px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        @keyframes collectAnimation {
+            0% { transform: scale(1) translateY(0); opacity: 1; }
+            50% { transform: scale(1.5) translateY(-20px); opacity: 1; }
+            100% { transform: scale(0) translateY(-40px); opacity: 0; }
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+        }
+
+        @keyframes damageFlash {
+            0%, 100% { opacity: 1; }
+            25%, 75% { opacity: 0.3; }
+            50% { opacity: 1; }
+        }
+
+        @keyframes headBonk {
+            0% { transform: translateY(0); }
+            50% { transform: translateY(5px); }
+            100% { transform: translateY(0); }
+        }
+
+        .collectible {
+            position: absolute;
+            animation: float 2s ease-in-out infinite;
+        }
+
+        .notification {
+            position: fixed;
+            top: 100px;
+            right: 20px;
+            padding: 15px 20px;
+            border-radius: 10px;
+            font-weight: bold;
+            z-index: 1000;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+            animation: slideInRight 0.5s ease-out;
+        }
+
+        @keyframes slideInRight {
+            from { transform: translateX(400px); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+
+        @keyframes slideOutRight {
+            from { transform: translateX(0); opacity: 1; }
+            to { transform: translateX(400px); opacity: 0; }
+        }
+        .back-to-course{position:fixed;left:20px;bottom:10px;z-index:1001;color:#fff;background:#101929;border:1px solid #715c83;border-radius:8px;padding:8px 12px;text-decoration:none;font-size:13px}
+        .controls-info{bottom:52px}
+        .modal-overlay .back-to-course{display:none}
+        @media(max-width:900px){body{overflow:auto;height:auto}.game-container{display:block;height:auto}.game-area{height:70vh;min-height:560px;min-width:760px}.code-area{min-height:650px}.back-to-course{position:fixed}}
+    </style>
+</head>
+<body>
+    <a class="back-to-course" href="../index.html#games">← К играм</a>
+    <!-- Login Modal -->
+    <div class="modal-overlay" id="loginModal">
+        <div class="login-modal">
+            <div class="login-header">
+                <div class="login-title">🔥 Elden Stack</div>
+                <div class="login-subtitle">Поднимись по башне памяти и изучай основы языка C.</div>
+            </div>
+
+            <div class="feature-list">
+                <strong style="color: #8b5cf6;">🎮 Выбери игровой псевдоним:</strong>
+                <ul>
+                    <li>Сгенерируй случайный псевдоним</li>
+                    <li>Играй без регистрации</li>
+                    <li>Прогресс хранится в этом браузере</li>
+                    <li>Имя можно изменить в любой момент</li>
+                </ul>
+            </div>
+
+            <div class="username-generator">
+                <div class="username-display" id="usernameDisplay">
+                    <div class="username-avatar" id="previewAvatar">👤</div>
+                    <div class="username-text" id="previewUsername">Загрузка...</div>
+                </div>
+                <button class="regenerate-btn" onclick="generateNewUsername()">
+                    🎲 Другое имя
+                </button>
+            </div>
+
+            <button class="start-btn" onclick="startGame()">
+                🎮 Начать игру
+            </button>
+        </div>
+    </div>
+
+    <!-- User Profile Display -->
+    <div class="user-profile hidden" id="userProfile">
+        <div class="user-avatar" id="userAvatar">👤</div>
+        <div class="user-name" id="userName">Guest</div>
+    </div>
+
+    <div class="game-container">
+        <div class="game-area">
+            <div class="hud">
+                <div class="hud-item health-bar">
+                    <span>HP:</span>
+                    <span class="heart">❤</span>
+                    <span class="heart">❤</span>
+                    <span class="heart">❤</span>
+                </div>
+                <div class="hud-item level-info">
+                    <div class="level-title">Уровень 1: Основы памяти</div>
+                    <div>Тема: Указатели и память</div>
+                </div>
+                <div class="hud-item">
+                    <span>XP: </span>
+                    <span id="xp">0</span>
+                    <span> / 100</span>
+                </div>
+            </div>
+
+            <div class="game-canvas" id="gameCanvas">
+                <!-- Game elements rendered here -->
+                <div class="player" id="player" style="left: 50px; bottom: 40px;"></div>
+            </div>
+
+            <div class="controls-info">
+                <span>←→ / A D</span> движение | <span>ПРОБЕЛ / ↑ / W</span> прыжок | Выполни задание, чтобы открыть дверь!
+            </div>
+        </div>
+
+        <div class="code-area">
+            <div class="challenge-info">
+                <div class="challenge-title">🎯 Challenge: Fix the Pointer Bug</div>
+                <div class="challenge-description">
+                    The Tarnished warrior needs to allocate memory for their weapon! Fix the code below to properly:
+                    <br>• Allocate memory using malloc()
+                    <br>• Assign a value to the allocated memory
+                    <br>• Free the memory after use
+                    <br><br>
+                    <strong>Hint:</strong> Remember to dereference the pointer when assigning values!
+                </div>
+            </div>
+
+            <textarea class="code-editor" id="codeEditor" spellcheck="false">#include <stdio.h>
+#include <stdlib.h>
+
+int main() {
+    // Выдели память для силы меча
+    int *sword_power = /* ЗАДАНИЕ: выдели память для int */;
+    
+    if (sword_power == NULL) {
+        printf("Memory allocation failed!\n");
+        return 1;
+    }
+    
+    // Задай силу меча
+    /* ЗАДАНИЕ: присвой 100 через sword_power */
+    
+    printf("Sword power: %d\n", *sword_power);
+    
+    // Не забудь освободить память!
+    /* ЗАДАНИЕ: освободи память */
+    
+    return 0;
+}</textarea>
+
+            <div class="button-group">
+                <button onclick="runCode()">▶ Проверить решение</button>
+                <button class="hint-button" onclick="showHint()">💡 Подсказка</button>
+            </div>
+
+            <div class="hint-display" id="hintDisplay" style="display: none;">
+                <div class="hint-display-header">💡 Подсказка <span id="hintNumber">1</span></div>
+                <div class="hint-display-text" id="hintText"></div>
+            </div>
+
+            <div class="output">
+                <div class="output-title">Результат проверки:</div>
+                <div id="output">Напиши решение и нажми «Проверить решение».</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ====================================
+        // USERNAME GENERATOR (Reddit-style)
+        // ====================================
+
+        const adjectives = [
+            'Segfault', 'Recursive', 'Pointer', 'Binary', 'Malloc', 'Stack', 'Heap',
+            'Cache', 'Buffer', 'Quantum', 'Mutex', 'Thread', 'Volatile', 'Static',
+            'Compiled', 'Optimized', 'Deprecated', 'Legacy', 'Kernel', 'Virtual',
+            'Abstract', 'Async', 'Parallel', 'Atomic', 'Debug', 'Verbose', 'Nested',
+            'Overloaded', 'Polymorphic', 'Generic', 'Lazy', 'Eager', 'Memoized',
+            'Encrypted', 'Hashed', 'Signed', 'Unsigned', 'Dangling', 'Leaked',
+            // NEW: More imaginative terms
+            'Mystic', 'Shadow', 'Cyber', 'Neon', 'Cosmic', 'Electric', 'Plasma',
+            'Glitch', 'Phantom', 'Rogue', 'Stealth', 'Turbo', 'Hyper', 'Ultra',
+            'Mega', 'Giga', 'Tera', 'Quantum', 'Neural', 'Digital', 'Virtual',
+            'Pixel', 'Byte', 'Crypto', 'Lambda', 'Delta', 'Sigma', 'Alpha', 'Beta',
+            'Omega', 'Prime', 'Neo', 'Zero', 'One', 'Null', 'Void', 'Core',
+            'Flux', 'Warp', 'Ghost', 'Spirit', 'Daemon', 'Chrome', 'Matrix',
+            'Fractal', 'Vector', 'Tensor', 'Logic', 'Chaos', 'Infinite', 'Eternal',
+            'Ancient', 'Forbidden', 'Cursed', 'Blessed', 'Sacred', 'Divine', 'Arcane'
+        ];
+
+        const nouns = [
+            'Wizard', 'Ninja', 'Pirate', 'Samurai', 'Knight', 'Monk', 'Ranger',
+            'Warrior', 'Mage', 'Rogue', 'Paladin', 'Druid', 'Sorcerer', 'Warlock',
+            'Bard', 'Cleric', 'Necromancer', 'Summoner', 'Assassin', 'Berserker',
+            'Champion', 'Guardian', 'Slayer', 'Hunter', 'Seeker', 'Wanderer',
+            'Sentinel', 'Vanguard', 'Reaper', 'Phoenix', 'Dragon', 'Kraken',
+            'Titan', 'Overlord', 'Mastermind', 'Architect', 'Engineer', 'Hacker',
+            'Coder', 'Developer',
+            // NEW: More epic fantasy/sci-fi names
+            'Enchanter', 'Illusionist', 'Templar', 'Crusader', 'Inquisitor', 'Oracle',
+            'Prophet', 'Shaman', 'Mystic', 'Sage', 'Scholar', 'Artificer', 'Alchemist',
+            'Runecaster', 'Spellweaver', 'Shadowblade', 'Nightstalker', 'Dawnbringer',
+            'Stormbringer', 'Flameheart', 'Frostborn', 'Earthshaker', 'Windwalker',
+            'Voidcaller', 'Starforged', 'Moonwhisperer', 'Sunseeker', 'Lightbringer',
+            'Darkweaver', 'Bloodmage', 'Soulreaver', 'Demonhunter', 'Angelbane',
+            'Technomancer', 'Cyberpunk', 'Netrunner', 'Datamancer', 'Glitchmage',
+            'Hacksmith', 'Codebender', 'Bitcrusher', 'Pixelknight', 'Syntaxlord',
+            'Loopmaster', 'Recursionist', 'Memorykeeper', 'Stackwalker', 'Heaplord',
+            'Pointerchief', 'Arraymancer', 'Functioneer', 'Variablist', 'Compilerking'
+        ];
+
+        const emojis = [
+            '🧙', '🥷', '🏴‍☠️', '⚔️', '🛡️', '🐉', '🦅', '🦊', '🐺', '🦁',
+            '🐯', '🐻', '🦄', '🦖', '🤖', '👾', '🎮', '💻', '⚡', '🔥',
+            '❄️', '🌟', '💎', '🎯', '🚀', '🌙', '☀️', '🌊', '⚙️', '🔧',
+            // NEW: More mystical and epic emojis
+            '✨', '🌌', '🔮', '🗡️', '🏹', '🪄', '📿', '👑', '💀', '☠️',
+            '🦇', '🕷️', '🕸️', '🌪️', '💫', '🌠', '🎭', '🎪', '🎨', '🎼',
+            '🔱', '⚜️', '♠️', '♣️', '♥️', '♦️', '🎲', '🃏', '🀄', '🎴',
+            '🌋', '🏔️', '🗻', '🏰', '🏛️', '⛩️', '🕌', '🛕', '⛪', '🕍',
+            '💥', '💢', '💫', '💨', '🌀', '🔥', '💧', '🌈', '☄️', '🪐'
+        ];
+
+        let currentUsername = '';
+        let currentAvatar = '';
+        let currentUser = null;
+
+        function generateUsername() {
+            const adj = adjectives[Math.floor(Math.random() * adjectives.length)];
+            const noun = nouns[Math.floor(Math.random() * nouns.length)];
+            const num = Math.floor(Math.random() * 100);
+            const emoji = emojis[Math.floor(Math.random() * emojis.length)];
+            
+            return {
+                username: `${adj}${noun}${num}`,
+                avatar: emoji
+            };
+        }
+
+        function generateNewUsername() {
+            const generated = generateUsername();
+            currentUsername = generated.username;
+            currentAvatar = generated.avatar;
+            
+            document.getElementById('previewUsername').textContent = currentUsername;
+            document.getElementById('previewAvatar').textContent = currentAvatar;
+            
+            // Animate the change
+            const display = document.querySelector('.username-display');
+            display.style.animation = 'none';
+            setTimeout(() => {
+                display.style.animation = 'slideIn 0.3s ease-out';
+            }, 10);
+        }
+
+        function startGame() {
+            // Create user with generated username
+            currentUser = {
+                ...(currentUser || {}),
+                id: currentUser?.id || 'user_' + Date.now(),
+                name: currentUsername,
+                avatar: currentAvatar,
+                joinedDate: currentUser?.joinedDate || new Date().toISOString(),
+                isAnonymous: true,
+                level: gameEngine.currentLevel,
+                xp: gameEngine.xp,
+                achievements: gameEngine.achievements
+            };
+            
+            // Save to localStorage (local only, no server)
+            localStorage.setItem('eldenStack_user', JSON.stringify(currentUser));
+            
+            showUserProfile(currentUser);
+            hideLoginModal();
+        }
+
+        function showUserProfile(user) {
+            const userProfile = document.getElementById('userProfile');
+            const userAvatar = document.getElementById('userAvatar');
+            const userName = document.getElementById('userName');
+
+            userAvatar.textContent = user.avatar;
+            userName.textContent = user.name;
+            userProfile.classList.remove('hidden');
+
+            // Add click handler for profile menu
+            userProfile.onclick = showProfileMenu;
+        }
+
+        function hideLoginModal() {
+            document.getElementById('loginModal').classList.add('hidden');
+        }
+
+        function showProfileMenu() {
+            const menu = confirm(
+                `${currentUser.avatar} ${currentUser.name}\n` +
+                `━━━━━━━━━━━━━━━━━━━━\n` +
+                `Уровень: ${gameEngine.currentLevel}\n` +
+                `XP: ${gameEngine.xp}\n` +
+                `Награды: ${gameEngine.achievements.length}\n` +
+                `━━━━━━━━━━━━━━━━━━━━\n\n` +
+                `Нажми OK, чтобы сменить имя`
+            );
+
+            if (menu) {
+                changeUsername();
+            }
+        }
+
+        function changeUsername() {
+            document.getElementById('loginModal').classList.remove('hidden');
+            generateNewUsername();
+        }
+
+        // Check if user was previously logged in
+        window.addEventListener('load', () => {
+            const savedUser = localStorage.getItem('eldenStack_user');
+            
+            if (savedUser) {
+                try {
+                    currentUser = JSON.parse(savedUser);
+                    currentUsername = currentUser.name;
+                    currentAvatar = currentUser.avatar;
+                    showUserProfile(currentUser);
+                    hideLoginModal();
+                    if (Number.isInteger(currentUser.level) && currentUser.level >= 1 && currentUser.level <= gameEngine.maxLevel) {
+                        gameEngine.currentLevel = currentUser.level;
+                        gameEngine.xp = Number.isFinite(currentUser.xp) ? Math.max(0, currentUser.xp) : 0;
+                        gameEngine.achievements = Array.isArray(currentUser.achievements) ? currentUser.achievements : [];
+                        xp = gameEngine.xp;
+                        xpDisplay.textContent = xp;
+                        renderLevel(gameEngine.currentLevel);
+                        if (typeof currentUser.draft === 'string') {
+                            document.getElementById('codeEditor').value = currentUser.draft;
+                            if (currentUser.solved === true && gameEngine.getCurrentLevelData().challenge.validate(stripCodeComments(currentUser.draft))) {
+                                doorUnlocked = true;
+                                outputDiv.textContent = 'Задание уже выполнено. Дверь открыта — двигайся дальше!';
+                            }
+                        }
+                    }
+                } catch (e) {
+                    localStorage.removeItem('eldenStack_user');
+                    currentUser = null;
+                    generateNewUsername();
+                }
+            } else {
+                // Generate initial username
+                generateNewUsername();
+            }
+        });
+
+        // ====================================
+        // GAME STATE & LEVEL SYSTEM
+        // ====================================
+
+        class GameEngine {
+            constructor() {
+                this.currentLevel = 1;
+                this.maxLevel = 5;
+                this.health = 3;
+                this.xp = 0;
+                this.inventory = [];
+                this.achievements = [];
+                this.levelStartTime = Date.now();
+                
+                // Level definitions
+                this.levels = {
+                    1: {
+                        title: "Основы памяти",
+                        chapter: "Указатели и память",
+                        challenge: this.getChallengeLevel1(),
+                        platforms: [
+                            { left: 0, bottom: 0, width: 100, height: 40, type: 'ground' },
+                            { left: 150, bottom: 100, width: 200, height: 20, type: 'platform' },
+                            { left: 450, bottom: 180, width: 200, height: 20, type: 'platform' },
+                            { right: 100, bottom: 100, width: 180, height: 20, type: 'platform' }
+                        ],
+                        spikes: [
+                            { left: 350, bottom: 40 },
+                            { left: 380, bottom: 40 },
+                            { left: 410, bottom: 40 }
+                        ],
+                        collectibles: [
+                            { left: 200, bottom: 145, type: 'coin', value: 10 },
+                            { left: 500, bottom: 225, type: 'coin', value: 10 }
+                        ],
+                        door: { right: 150, bottom: 120 }
+                    },
+                    2: {
+                        title: "Стек и куча",
+                        chapter: "Управление памятью",
+                        challenge: this.getChallengeLevel2(),
+                        platforms: [
+                            { left: 0, bottom: 0, width: 100, height: 40, type: 'ground' },
+                            { left: 120, bottom: 80, width: 120, height: 20, type: 'stack' },
+                            { left: 280, bottom: 150, width: 120, height: 20, type: 'heap' },
+                            { left: 440, bottom: 220, width: 120, height: 20, type: 'stack' },
+                            { left: 600, bottom: 150, width: 120, height: 20, type: 'heap' },
+                            { right: 50, bottom: 80, width: 150, height: 20, type: 'platform' }
+                        ],
+                        spikes: [
+                            { left: 260, bottom: 40 },
+                            { left: 290, bottom: 40 },
+                            { left: 420, bottom: 40 },
+                            { left: 450, bottom: 40 }
+                        ],
+                        collectibles: [
+                            { left: 170, bottom: 120, type: 'gem', value: 25 },
+                            { left: 330, bottom: 190, type: 'gem', value: 25 },
+                            { left: 490, bottom: 260, type: 'gem', value: 25 }
+                        ],
+                        door: { right: 100, bottom: 100 }
+                    },
+                    3: {
+                        title: "Переполнение буфера",
+                        chapter: "Безопасная работа с памятью",
+                        challenge: this.getChallengeLevel3(),
+                        platforms: [
+                            { left: 0, bottom: 0, width: 100, height: 40, type: 'ground' },
+                            { left: 100, bottom: 120, width: 100, height: 20, type: 'platform' },
+                            { left: 250, bottom: 80, width: 100, height: 20, type: 'platform' },
+                            { left: 400, bottom: 160, width: 100, height: 20, type: 'platform' },
+                            { left: 550, bottom: 240, width: 100, height: 20, type: 'platform' },
+                            { left: 700, bottom: 160, width: 100, height: 20, type: 'platform' },
+                            { right: 50, bottom: 80, width: 120, height: 20, type: 'platform' }
+                        ],
+                        spikes: [
+                            { left: 220, bottom: 40 },
+                            { left: 370, bottom: 40 },
+                            { left: 520, bottom: 40 },
+                            { left: 670, bottom: 40 }
+                        ],
+                        collectibles: [
+                            { left: 150, bottom: 170, type: 'shield', value: 0 },
+                            { left: 600, bottom: 290, type: 'heart', value: 0 }
+                        ],
+                        door: { right: 100, bottom: 100 }
+                    },
+                    4: {
+                        title: "Связанные списки",
+                        chapter: "Структуры данных",
+                        challenge: this.getChallengeLevel4(),
+                        platforms: [
+                            { left: 0, bottom: 0, width: 100, height: 40, type: 'ground' },
+                            { left: 120, bottom: 80, width: 80, height: 20, type: 'node' },
+                            { left: 240, bottom: 140, width: 80, height: 20, type: 'node' },
+                            { left: 360, bottom: 200, width: 80, height: 20, type: 'node' },
+                            { left: 480, bottom: 260, width: 80, height: 20, type: 'node' },
+                            { left: 600, bottom: 200, width: 80, height: 20, type: 'node' },
+                            { left: 720, bottom: 140, width: 80, height: 20, type: 'node' },
+                            { right: 100, bottom: 80, width: 120, height: 20, type: 'platform' }
+                        ],
+                        spikes: [],
+                        collectibles: [
+                            { left: 150, bottom: 120, type: 'pointer', value: 15 },
+                            { left: 270, bottom: 180, type: 'pointer', value: 15 },
+                            { left: 390, bottom: 240, type: 'pointer', value: 15 },
+                            { left: 510, bottom: 300, type: 'pointer', value: 15 }
+                        ],
+                        door: { right: 150, bottom: 100 }
+                    },
+                    5: {
+                        title: "Босс: утечка памяти",
+                        chapter: "Финальное испытание",
+                        challenge: this.getChallengeLevel5(),
+                        platforms: [
+                            { left: 0, bottom: 0, width: 100, height: 40, type: 'ground' },
+                            { left: 150, bottom: 90, width: 150, height: 20, type: 'platform' },
+                            { left: 400, bottom: 160, width: 150, height: 20, type: 'platform' },
+                            { left: 650, bottom: 90, width: 150, height: 20, type: 'platform' },
+                            { center: true, bottom: 240, width: 200, height: 30, type: 'boss-platform' }
+                        ],
+                        spikes: [
+                            { left: 320, bottom: 40 },
+                            { left: 350, bottom: 40 },
+                            { left: 570, bottom: 40 },
+                            { left: 600, bottom: 40 }
+                        ],
+                        collectibles: [
+                            { left: 200, bottom: 130, type: 'heart', value: 0 },
+                            { left: 700, bottom: 130, type: 'heart', value: 0 }
+                        ],
+                        door: { center: true, bottom: 270 }
+                    }
+                };
+            }
+
+            getChallengeLevel1() {
+                return {
+                    title: "Исправь ошибку с указателем",
+                    description: `Принцу нужна память для силы меча. Исправь программу:
+• выдели память через malloc();
+• запиши число через указатель;
+• освободи память после использования.
+
+<strong>Подсказка:</strong> при присваивании разыменуй указатель с помощью *.`,
+                    starterCode: `#include <stdio.h>
+#include <stdlib.h>
+
+int main() {
+    // Выдели память для силы меча
+    int *sword_power = /* ЗАДАНИЕ: выдели память для int */;
+    
+    if (sword_power == NULL) {
+        printf("Memory allocation failed!\\n");
+        return 1;
+    }
+    
+    // Задай силу меча
+    /* ЗАДАНИЕ: присвой 100 через sword_power */
+    
+    printf("Sword power: %d\\n", *sword_power);
+    
+    // Не забудь освободить память!
+    /* ЗАДАНИЕ: освободи память */
+    
+    return 0;
+}`,
+                    validate: (code) => {
+                        return code.includes('malloc(sizeof(int))') &&
+                               (code.includes('*sword_power = 100') || code.includes('*sword_power=100')) &&
+                               code.includes('free(sword_power)');
+                    },
+                    hints: [
+                        'Выделение памяти: malloc(sizeof(тип))',
+                        'Присваивание через указатель: *pointer = значение;',
+                        'Освобождение памяти: free(pointer);'
+                    ],
+                    xpReward: 50
+                };
+            }
+
+            getChallengeLevel2() {
+                return {
+                    title: "Память: стек и куча",
+                    description: `Разберись, чем стек отличается от кучи:
+• задай значение локальной переменной;
+• выдели память в куче;
+• запиши значение и освободи память.
+
+<strong>Идея:</strong> локальная переменная освобождается автоматически, для malloc нужен free.`,
+                    starterCode: `#include <stdio.h>
+#include <stdlib.h>
+
+int main() {
+    // Стек: память освобождается автоматически
+    int stack_var /* ЗАДАНИЕ: присвой 42 */;
+    
+    // Куча: память освобождается вручную
+    int *heap_var = /* ЗАДАНИЕ: выдели память для int */;
+    
+    if (heap_var == NULL) return 1;
+    
+    /* ЗАДАНИЕ: присвой 84 через heap_var */
+    
+    printf("Stack: %d, Heap: %d\\n", stack_var, *heap_var);
+    
+    /* ЗАДАНИЕ: освободи память кучи */
+    // stack_var освобождается автоматически
+    
+    return 0;
+}`,
+                    validate: (code) => {
+                        return code.includes('= 42') &&
+                               code.includes('malloc(sizeof(int))') &&
+                               code.includes('*heap_var = 84') &&
+                               code.includes('free(heap_var)');
+                    },
+                    hints: [
+                        'Стек: int var = значение;',
+                        'Куча: int *var = malloc(sizeof(int));',
+                        'Не забудь освободить память с помощью free!'
+                    ],
+                    xpReward: 75
+                };
+            }
+
+            getChallengeLevel3() {
+                return {
+                    title: "Предотврати переполнение буфера",
+                    description: `Исправь работу со строкой, чтобы не выйти за границы буфера:
+• скопируй не более 9 символов с помощью strncpy;
+• добавь завершающий нулевой символ.
+
+<strong>Важно:</strong> размер буфера — 10 символов.`,
+                    starterCode: `#include <stdio.h>
+#include <string.h>
+
+int main() {
+    char buffer[10];
+    char *source = "This is way too long!";
+    
+    // Небезопасно: strcpy(buffer, source);
+    
+    // ЗАДАНИЕ: скопируй строку с ограничением длины
+    /* strncpy(buffer, source, ???); */
+    
+    // ЗАДАНИЕ: добавь завершающий нулевой символ
+    /* buffer[???] = '\\0'; */
+    
+    printf("Safe buffer: %s\\n", buffer);
+    
+    return 0;
+}`,
+                    validate: (code) => {
+                        return code.includes('strncpy(buffer, source, 9)') &&
+                               (code.includes('buffer[9] = \'\\0\'') || code.includes('buffer[9]=\'\\0\''));
+                    },
+                    hints: [
+                        'strncpy(dest, src, max_size);',
+                        'Оставь место для завершающего нулевого символа.',
+                        'buffer[size-1] = \'\\0\';'
+                    ],
+                    xpReward: 100
+                };
+            }
+
+            getChallengeLevel4() {
+                return {
+                    title: "Создай связанный список",
+                    description: `Создай узел связанного списка:
+• объяви struct Node с данными и указателем next;
+• выдели память для узла;
+• задай данные и заверши список значением NULL.`,
+                    starterCode: `#include <stdio.h>
+#include <stdlib.h>
+
+// ЗАДАНИЕ: объяви структуру узла
+/* struct Node {
+    int data;
+    struct Node *next;
+}; */
+
+int main() {
+    // ЗАДАНИЕ: выдели память для первого узла
+    /* struct Node *head = malloc(???); */
+    
+    if (head == NULL) return 1;
+    
+    // ЗАДАНИЕ: задай значения узла
+    /* head->data = ???;
+       head->next = ???; */
+    
+    printf("Node data: %d\\n", head->data);
+    
+    free(head);
+    return 0;
+}`,
+                    validate: (code) => {
+                        return code.includes('struct Node') &&
+                               code.includes('int data') &&
+                               code.includes('struct Node *next') &&
+                               code.includes('malloc(sizeof(struct Node))') &&
+                               code.includes('head->data =') &&
+                               code.includes('head->next = NULL');
+                    },
+                    hints: [
+                        'struct Node { int data; struct Node *next; };',
+                        'Выдели память: malloc(sizeof(struct Node));',
+                        'Для одного узла: head->next = NULL.'
+                    ],
+                    xpReward: 125
+                };
+            }
+
+            getChallengeLevel5() {
+                return {
+                    title: "Найди утечки памяти",
+                    description: `Финальное испытание: проверь, что выделенная память освобождается:
+• найди три вызова malloc;
+• добавь соответствующие вызовы free;
+• проверь также обработку ошибок.`,
+                    starterCode: `#include <stdio.h>
+#include <stdlib.h>
+
+int main() {
+    int *arr1 = malloc(10 * sizeof(int));
+    int *arr2 = malloc(20 * sizeof(int));
+    int *arr3 = malloc(30 * sizeof(int));
+    
+    if (!arr1 || !arr2 || !arr3) {
+        // ЗАДАНИЕ: освободи память перед return
+        return 1;
+    }
+    
+    // Работа с массивами
+    arr1[0] = 100;
+    arr2[0] = 200;
+    arr3[0] = 300;
+    
+    printf("Values: %d, %d, %d\\n", 
+           arr1[0], arr2[0], arr3[0]);
+    
+    // ЗАДАНИЕ: освободи все три массива!
+    
+    return 0;
+}`,
+                    validate: (code) => {
+                        const freeCount = (code.match(/free\(/g) || []).length;
+                        return freeCount >= 3 &&
+                               code.includes('free(arr1)') &&
+                               code.includes('free(arr2)') &&
+                               code.includes('free(arr3)');
+                    },
+                    hints: [
+                        'Проверь, что выделенную память освободили на всех путях.',
+                        'free(arr1); free(arr2); free(arr3);',
+                        'Проверь также путь обработки ошибки!'
+                    ],
+                    xpReward: 200
+                };
+            }
+
+            getCurrentLevelData() {
+                return this.levels[this.currentLevel];
+            }
+
+            nextLevel() {
+                if (this.currentLevel < this.maxLevel) {
+                    this.currentLevel++;
+                    this.levelStartTime = Date.now();
+                    return true;
+                }
+                return false;
+            }
+
+            takeDamage() {
+                this.health--;
+                if (this.health <= 0) {
+                    this.gameOver();
+                }
+                return this.health;
+            }
+
+            heal() {
+                if (this.health < 3) {
+                    this.health++;
+                }
+            }
+
+            addXP(amount) {
+                this.xp += amount;
+                return this.xp;
+            }
+
+            addAchievement(achievement) {
+                if (!this.achievements.includes(achievement)) {
+                    this.achievements.push(achievement);
+                    this.showAchievement(achievement);
+                }
+            }
+
+            showAchievement(achievement) {
+                const achievements = {
+                    'first_blood': '🏆 Первое испытание — уровень пройден!',
+                    'pointer_master': '🎯 Указатели — изучены основы',
+                    'memory_manager': '💾 Память — изучены стек и куча',
+                    'security_expert': '🛡️ Безопасность — предотвращено переполнение буфера',
+                    'data_structure_ninja': '⚡ Структуры данных — создан связный список',
+                    'boss_slayer': '👑 Победа — монстр утечек побеждён!',
+                    'speedrunner': '⚡ Быстрое прохождение — меньше двух минут',
+                    'no_damage': '💪 Без урона — уровень пройден'
+                };
+
+                const message = achievements[achievement] || achievement;
+                this.showNotification(message, 'achievement');
+            }
+
+            showNotification(message, type = 'info') {
+                const notification = document.createElement('div');
+                notification.className = 'notification';
+                notification.style.background = type === 'achievement' 
+                    ? 'linear-gradient(135deg, #ffd700 0%, #ffaa00 100%)' 
+                    : 'rgba(0, 212, 255, 0.95)';
+                notification.style.color = '#000';
+                notification.textContent = message;
+                document.body.appendChild(notification);
+
+                setTimeout(() => {
+                    notification.style.animation = 'slideOutRight 0.5s ease-out';
+                    setTimeout(() => notification.remove(), 500);
+                }, 3000);
+            }
+
+            gameOver() {
+                isDead = true;
+                
+                // Stop the game loop
+                cancelAnimationFrame(gameLoop);
+                
+                // Add death overlay
+                const overlay = document.createElement('div');
+                overlay.style.cssText = `
+                    position: fixed;
+                    top: 0;
+                    left: 0;
+                    right: 0;
+                    bottom: 0;
+                    background: rgba(0, 0, 0, 0.8);
+                    display: flex;
+                    flex-direction: column;
+                    align-items: center;
+                    justify-content: center;
+                    z-index: 10000;
+                    animation: fadeIn 0.5s;
+                `;
+                overlay.innerHTML = `
+                    <div style="font-size: 72px; margin-bottom: 20px;">💀</div>
+                    <div style="color: #e94560; font-size: 48px; font-weight: bold; margin-bottom: 20px;">ИГРА ОКОНЧЕНА</div>
+                    <div style="color: white; font-size: 24px; margin-bottom: 40px;">Здоровье закончилось!</div>
+                    <button onclick="location.reload()" style="
+                        background: linear-gradient(135deg, #00d4ff 0%, #0099cc 100%);
+                        color: white;
+                        border: none;
+                        padding: 15px 40px;
+                        font-size: 20px;
+                        border-radius: 8px;
+                        cursor: pointer;
+                        font-family: 'Courier New', monospace;
+                        font-weight: bold;
+                        box-shadow: 0 4px 15px rgba(0, 212, 255, 0.4);
+                    ">🔄 Попробовать снова</button>
+                `;
+                document.body.appendChild(overlay);
+            }
+
+            victory() {
+                this.addAchievement('boss_slayer');
+                setTimeout(() => {
+                    alert(
+                        '🎉 ПОЗДРАВЛЯЕМ! 🎉\n\n' +
+                        'Ты прошёл Elden Stack!\n\n' +
+                        `Результаты:\n` +
+                        `Опыт: ${this.xp}\n` +
+                        `Награды: ${this.achievements.length}\n\n` +
+                        'Ты изучил основы работы с памятью в C!'
+                    );
+                }, 500);
+            }
+        }
+
+        const gameEngine = new GameEngine();
+
+        // Game variables
+        let playerX = 50;
+        let playerY = 40;
+        let velocityY = 0;
+        let isJumping = false;
+        let gravity = 0.8;
+        let jumpStrength = 15;
+        let moveSpeed = 5;
+        let xp = 0;
+        let doorUnlocked = false;
+        let hintCount = 0;
+        let collectedItems = [];
+        let isDead = false;
+        let invincible = false;
+
+        const player = document.getElementById('player');
+        const outputDiv = document.getElementById('output');
+        const xpDisplay = document.getElementById('xp');
+        document.getElementById('codeEditor').addEventListener('input', event => {
+            if (!currentUser) return;
+            currentUser.draft = event.target.value;
+            currentUser.solved = false;
+            doorUnlocked = false;
+            localStorage.setItem('eldenStack_user', JSON.stringify(currentUser));
+        });
+
+        // ====================================
+        // LEVEL RENDERING & MANAGEMENT
+        // ====================================
+
+        function renderLevel(levelNum) {
+            const levelData = gameEngine.levels[levelNum];
+            const gameCanvas = document.getElementById('gameCanvas');
+            
+            // Clear existing elements (except player)
+            const existingElements = gameCanvas.querySelectorAll('.platform, .spike, .door, .collectible');
+            existingElements.forEach(el => el.remove());
+            
+            // Update HUD
+            document.querySelector('.level-title').textContent = `Уровень ${levelNum}: ${levelData.title}`;
+            document.querySelector('.level-info div:last-child').textContent = `Тема: ${levelData.chapter}`;
+            updateHealthDisplay();
+            
+            // Render platforms
+            levelData.platforms.forEach(platform => {
+                const platformEl = document.createElement('div');
+                platformEl.className = 'platform';
+                platformEl.style.width = platform.width + 'px';
+                platformEl.style.height = platform.height + 'px';
+                platformEl.style.bottom = platform.bottom + 'px';
+                
+                if (platform.center) {
+                    platformEl.style.left = '50%';
+                    platformEl.style.transform = 'translateX(-50%)';
+                } else if (platform.right !== undefined) {
+                    platformEl.style.right = platform.right + 'px';
+                } else {
+                    platformEl.style.left = platform.left + 'px';
+                }
+                
+                // Different colors for different platform types
+                if (platform.type === 'stack') {
+                    platformEl.style.background = 'linear-gradient(180deg, #ff6b6b 0%, #c92a2a 100%)';
+                    platformEl.style.borderColor = '#ff6b6b';
+                } else if (platform.type === 'heap') {
+                    platformEl.style.background = 'linear-gradient(180deg, #51cf66 0%, #2f9e44 100%)';
+                    platformEl.style.borderColor = '#51cf66';
+                } else if (platform.type === 'node') {
+                    platformEl.style.background = 'linear-gradient(180deg, #ffd43b 0%, #fab005 100%)';
+                    platformEl.style.borderColor = '#ffd43b';
+                    platformEl.style.borderRadius = '50%';
+                } else if (platform.type === 'boss-platform') {
+                    platformEl.style.background = 'linear-gradient(180deg, #e94560 0%, #8b0000 100%)';
+                    platformEl.style.borderColor = '#e94560';
+                    platformEl.style.borderWidth = '3px';
+                }
+                
+                gameCanvas.appendChild(platformEl);
+            });
+            
+            // Render spikes
+            levelData.spikes.forEach(spike => {
+                const spikeEl = document.createElement('div');
+                spikeEl.className = 'spike';
+                spikeEl.style.left = spike.left + 'px';
+                spikeEl.style.bottom = spike.bottom + 'px';
+                gameCanvas.appendChild(spikeEl);
+            });
+            
+            // Render collectibles
+            levelData.collectibles.forEach((collectible, index) => {
+                const collectEl = document.createElement('div');
+                collectEl.className = 'collectible';
+                collectEl.dataset.index = index;
+                collectEl.dataset.type = collectible.type;
+                collectEl.style.position = 'absolute';
+                collectEl.style.left = collectible.left + 'px';
+                collectEl.style.bottom = collectible.bottom + 'px';
+                collectEl.style.width = '30px';
+                collectEl.style.height = '30px';
+                collectEl.style.fontSize = '24px';
+                
+                const icons = {
+                    'coin': '💰',
+                    'gem': '💎',
+                    'heart': '❤️',
+                    'shield': '🛡️',
+                    'pointer': '➡️'
+                };
+                collectEl.textContent = icons[collectible.type] || '⭐';
+                
+                gameCanvas.appendChild(collectEl);
+            });
+            
+            // Render door
+            const doorEl = document.createElement('div');
+            doorEl.className = 'door';
+            doorEl.id = 'levelDoor';
+            doorEl.style.bottom = levelData.door.bottom + 'px';
+            
+            if (levelData.door.center) {
+                doorEl.style.left = '50%';
+                doorEl.style.transform = 'translateX(-50%)';
+            } else if (levelData.door.right !== undefined) {
+                doorEl.style.right = levelData.door.right + 'px';
+            } else {
+                doorEl.style.left = levelData.door.left + 'px';
+            }
+            
+            if (!doorUnlocked) {
+                doorEl.style.opacity = '0.5';
+                doorEl.style.filter = 'grayscale(100%)';
+            }
+            
+            gameCanvas.appendChild(doorEl);
+            
+            // Update challenge panel
+            updateChallengePanel(levelData.challenge);
+            
+            // Reset player position
+            playerX = 50;
+            playerY = 40;
+            velocityY = 0;
+            isJumping = false;
+        }
+
+        function updateChallengePanel(challenge) {
+            document.querySelector('.challenge-title').textContent = '🎯 Задание: ' + challenge.title;
+            document.querySelector('.challenge-description').innerHTML = challenge.description;
+            document.getElementById('codeEditor').value = challenge.starterCode;
+            outputDiv.innerHTML = 'Напиши решение и нажми «Проверить решение».';
+            hintCount = 0;
+            
+            // Hide hint display when new challenge loads
+            const hintDisplay = document.getElementById('hintDisplay');
+            if (hintDisplay) {
+                hintDisplay.style.display = 'none';
+            }
+        }
+
+        function updateHealthDisplay() {
+            const healthBar = document.querySelector('.health-bar');
+            const hearts = healthBar.querySelectorAll('.heart');
+            hearts.forEach((heart, index) => {
+                if (index < gameEngine.health) {
+                    heart.style.opacity = '1';
+                    heart.style.filter = 'none';
+                } else {
+                    heart.style.opacity = '0.3';
+                    heart.style.filter = 'grayscale(100%)';
+                }
+            });
+        }
+
+        // Initialize first level
+        renderLevel(1);
+
+        // ====================================
+        // GAME CONTROLS & PHYSICS
+        // ====================================
+
+        // Keyboard controls
+        const keys = {};
+        document.addEventListener('keydown', (e) => {
+            if (e.target.closest('textarea, input, select, [contenteditable="true"]') || !document.getElementById('loginModal').classList.contains('hidden')) return;
+            if (e.key === ' ' && e.target.closest('button')) return;
+            if (['ArrowLeft','ArrowRight','ArrowUp',' '].includes(e.key)) e.preventDefault();
+            keys[e.key] = true;
+            if ((e.key === ' ' || e.key === 'ArrowUp' || e.key === 'w') && !isJumping && !isDead) {
+                velocityY = -jumpStrength;
+                isJumping = true;
+                createParticles(playerX + 20, playerY);
+            }
+        });
+        document.addEventListener('keyup', (e) => {
+            keys[e.key] = false;
+        });
+
+        function createParticles(x, y) {
+            const gameCanvas = document.getElementById('gameCanvas');
+            for (let i = 0; i < 5; i++) {
+                const particle = document.createElement('div');
+                particle.className = 'particle';
+                particle.style.left = x + (Math.random() * 20 - 10) + 'px';
+                particle.style.bottom = y + 'px';
+                gameCanvas.appendChild(particle);
+                setTimeout(() => particle.remove(), 2000);
+            }
+        }
+
+        function checkPlatformCollision(x, y) {
+            const levelData = gameEngine.getCurrentLevelData();
+            const playerWidth = 40;
+            const playerHeight = 60;
+            
+            for (let platform of levelData.platforms) {
+                let platformLeft, platformRight;
+                
+                if (platform.center) {
+                    const gameCanvas = document.getElementById('gameCanvas');
+                    const centerX = gameCanvas.offsetWidth / 2;
+                    platformLeft = centerX - platform.width / 2;
+                    platformRight = centerX + platform.width / 2;
+                } else if (platform.right !== undefined) {
+                    const gameCanvas = document.getElementById('gameCanvas');
+                    platformRight = gameCanvas.offsetWidth - platform.right;
+                    platformLeft = platformRight - platform.width;
+                } else {
+                    platformLeft = platform.left;
+                    platformRight = platform.left + platform.width;
+                }
+                
+                const platformTop = platform.bottom + platform.height;
+                const platformBottom = platform.bottom;
+                
+                // Check horizontal overlap first
+                const horizontalOverlap = x + playerWidth > platformLeft && x < platformRight;
+                
+                if (horizontalOverlap) {
+                    // Check if player is landing on top (falling down)
+                    if (y <= platformTop && 
+                        y + playerHeight >= platformBottom &&
+                        velocityY > 0) {
+                        return { collided: true, platformTop: platformTop, type: 'top' };
+                    }
+                    
+                    // Check if player is hitting bottom (jumping up)
+                    if (y + playerHeight >= platformBottom &&
+                        y + playerHeight <= platformBottom + 10 &&
+                        velocityY < 0) {
+                        return { collided: true, platformBottom: platformBottom, type: 'bottom' };
+                    }
+                }
+            }
+            
+            return { collided: false };
+        }
+
+        function checkSpikeCollision(x, y) {
+            if (invincible) return false;
+            
+            const levelData = gameEngine.getCurrentLevelData();
+            const playerWidth = 40;
+            const playerHeight = 60;
+            
+            for (let spike of levelData.spikes) {
+                if (x + playerWidth > spike.left && 
+                    x < spike.left + 30 &&
+                    y <= spike.bottom + 30) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        function checkCollectibleCollision(x, y) {
+            const collectibles = document.querySelectorAll('.collectible');
+            const playerWidth = 40;
+            const playerHeight = 60;
+            
+            collectibles.forEach(collectEl => {
+                const index = collectEl.dataset.index;
+                if (collectedItems.includes(index)) return;
+                
+                const collectX = parseFloat(collectEl.style.left);
+                const collectY = parseFloat(collectEl.style.bottom);
+                
+                if (x + playerWidth > collectX && 
+                    x < collectX + 30 &&
+                    y + playerHeight > collectY &&
+                    y < collectY + 30) {
+                    
+                    collectItem(collectEl, index);
+                }
+            });
+        }
+
+        function collectItem(element, index) {
+            const type = element.dataset.type;
+            collectedItems.push(index);
+            
+            // Visual feedback
+            element.style.animation = 'collectAnimation 0.5s ease-out';
+            setTimeout(() => element.remove(), 500);
+            
+            // Apply effects
+            switch(type) {
+                case 'coin':
+                    xp += 10;
+                    xpDisplay.textContent = xp;
+                    gameEngine.addXP(10);
+                    gameEngine.showNotification('+10 XP', 'info');
+                    break;
+                case 'gem':
+                    xp += 25;
+                    xpDisplay.textContent = xp;
+                    gameEngine.addXP(25);
+                    gameEngine.showNotification('+25 XP', 'info');
+                    break;
+                case 'heart':
+                    gameEngine.heal();
+                    updateHealthDisplay();
+                    gameEngine.showNotification('Здоровье восстановлено!', 'info');
+                    break;
+                case 'shield':
+                    invincible = true;
+                    gameEngine.showNotification('Щит активен! (10 с)', 'info');
+                    player.style.boxShadow = '0 0 20px rgba(255, 215, 0, 0.8)';
+                    setTimeout(() => {
+                        invincible = false;
+                        player.style.boxShadow = '0 0 15px rgba(0, 212, 255, 0.6)';
+                    }, 10000);
+                    break;
+                case 'pointer':
+                    xp += 15;
+                    xpDisplay.textContent = xp;
+                    gameEngine.addXP(15);
+                    gameEngine.showNotification('+15 XP', 'info');
+                    break;
+            }
+        }
+
+        function checkDoorCollision(x, y) {
+            if (!doorUnlocked) return false;
+            
+            const door = document.getElementById('levelDoor');
+            if (!door) return false;
+            
+            const doorRect = door.getBoundingClientRect();
+            const gameCanvas = document.getElementById('gameCanvas');
+            const canvasRect = gameCanvas.getBoundingClientRect();
+            
+            const doorX = doorRect.left - canvasRect.left;
+            const doorY = canvasRect.bottom - doorRect.bottom;
+            
+            const playerWidth = 40;
+            const playerHeight = 60;
+            
+            if (x + playerWidth > doorX && 
+                x < doorX + 60 &&
+                y + playerHeight > doorY &&
+                y < doorY + 80) {
+                return true;
+            }
+            return false;
+        }
+
+        function takeDamage() {
+            if (invincible || isDead) return;
+            
+            invincible = true;
+            gameEngine.takeDamage();
+            updateHealthDisplay();
+            
+            // Visual feedback
+            player.style.animation = 'damageFlash 0.5s';
+            gameEngine.showNotification('Ой! −1 здоровье', 'info');
+            
+            // Knockback
+            playerX -= 50;
+            velocityY = -10;
+            
+            setTimeout(() => {
+                invincible = false;
+                player.style.animation = '';
+            }, 1000);
+        }
+
+        function enterDoor() {
+            keys['ArrowLeft'] = false;
+            keys['ArrowRight'] = false;
+            keys['a'] = false;
+            keys['d'] = false;
+            
+            const levelTime = Date.now() - gameEngine.levelStartTime;
+            
+            // Check for speedrun achievement
+            if (levelTime < 120000) {
+                gameEngine.addAchievement('speedrunner');
+            }
+            
+            // Check for no damage achievement
+            if (gameEngine.health === 3) {
+                gameEngine.addAchievement('no_damage');
+            }
+            
+            // Level-specific achievements
+            if (gameEngine.currentLevel === 1) {
+                gameEngine.addAchievement('first_blood');
+                gameEngine.addAchievement('pointer_master');
+            } else if (gameEngine.currentLevel === 2) {
+                gameEngine.addAchievement('memory_manager');
+            } else if (gameEngine.currentLevel === 3) {
+                gameEngine.addAchievement('security_expert');
+            } else if (gameEngine.currentLevel === 4) {
+                gameEngine.addAchievement('data_structure_ninja');
+            }
+            
+            if (gameEngine.currentLevel === 5) {
+                // Final boss defeated!
+                gameEngine.victory();
+                return;
+            }
+            
+            // Move to next level
+            if (gameEngine.nextLevel()) {
+                if (currentUser) {
+                    currentUser.level = gameEngine.currentLevel;
+                    currentUser.xp = gameEngine.xp;
+                    currentUser.achievements = gameEngine.achievements;
+                    currentUser.draft = null;
+                    currentUser.solved = false;
+                    localStorage.setItem('eldenStack_user', JSON.stringify(currentUser));
+                }
+                doorUnlocked = false;
+                collectedItems = [];
+                setTimeout(() => {
+                    renderLevel(gameEngine.currentLevel);
+                }, 500);
+            }
+        }
+
+        function gameLoop() {
+            if (isDead) return;
+            
+            // Horizontal movement
+            if (keys['ArrowLeft'] || keys['a']) {
+                playerX = Math.max(0, playerX - moveSpeed);
+            }
+            if (keys['ArrowRight'] || keys['d']) {
+                const maxX = document.getElementById('gameCanvas').offsetWidth - 40;
+                playerX = Math.min(maxX, playerX + moveSpeed);
+            }
+
+            // Apply gravity
+            velocityY += gravity;
+            playerY -= velocityY;
+
+            // Ground collision
+            if (playerY <= 40) {
+                playerY = 40;
+                velocityY = 0;
+                isJumping = false;
+            }
+
+            // Platform collision
+            const platformCollision = checkPlatformCollision(playerX, playerY);
+            if (platformCollision.collided) {
+                if (platformCollision.type === 'top') {
+                    // Landing on top of platform
+                    playerY = platformCollision.platformTop;
+                    velocityY = 0;
+                    isJumping = false;
+                } else if (platformCollision.type === 'bottom') {
+                    // Bonking head on bottom of platform
+                    playerY = platformCollision.platformBottom - 60;
+                    velocityY = 1;
+                    
+                    // Visual feedback for bonking head
+                    player.style.animation = 'headBonk 0.2s';
+                    setTimeout(() => {
+                        player.style.animation = '';
+                    }, 200);
+                }
+            }
+
+            // Spike collision
+            if (checkSpikeCollision(playerX, playerY)) {
+                takeDamage();
+            }
+
+            // Collectible collision
+            checkCollectibleCollision(playerX, playerY);
+
+            // Door collision
+            if (checkDoorCollision(playerX, playerY)) {
+                enterDoor();
+            }
+
+            // Update player position
+            player.style.left = playerX + 'px';
+            player.style.bottom = playerY + 'px';
+
+            // Update door appearance if unlocked
+            const door = document.getElementById('levelDoor');
+            if (door && doorUnlocked) {
+                door.style.opacity = '1';
+                door.style.filter = 'none';
+            }
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        // ====================================
+        // CODE CHALLENGE SYSTEM
+        // ====================================
+
+        function stripCodeComments(input) {
+            return input.replace(/("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\/\/[^\n]*|\/\*[\s\S]*?\*\/)/g, part => part.startsWith('//') || part.startsWith('/*') ? ' ' : part);
+        }
+        function runCode() {
+            const input = document.getElementById('codeEditor').value;
+            const code = stripCodeComments(input);
+            const levelData = gameEngine.getCurrentLevelData();
+            const challenge = levelData.challenge;
+            
+            outputDiv.innerHTML = '';
+
+            // Use the challenge's validation function
+            if (challenge.validate(code)) {
+                outputDiv.innerHTML = '<span style="color:#7ee2a8;">✓ Нужные элементы найдены. Дверь открыта!</span><br>Это учебная проверка по образцу: программа не компилируется и не запускается.';
+                const rewardedLevels = Array.isArray(currentUser?.rewardedLevels) ? currentUser.rewardedLevels : [];
+                if (!rewardedLevels.includes(gameEngine.currentLevel)) {
+                    rewardedLevels.push(gameEngine.currentLevel);
+                    const xpEarned = challenge.xpReward;
+                    xp += xpEarned;
+                    xpDisplay.textContent = xp;
+                    gameEngine.addXP(xpEarned);
+                }
+                doorUnlocked = true;
+                
+                // Save progress (local only)
+                if (currentUser) {
+                    currentUser.rewardedLevels = rewardedLevels;
+                    currentUser.xp = gameEngine.xp;
+                    currentUser.level = gameEngine.currentLevel;
+                    currentUser.achievements = gameEngine.achievements;
+                    currentUser.lastUpdate = Date.now();
+                    currentUser.draft = input;
+                    currentUser.solved = true;
+                    
+                    localStorage.setItem('eldenStack_user', JSON.stringify(currentUser));
+                    
+                    outputDiv.innerHTML += `<br><span style="color: #00d4ff;">💾 Прогресс сохранён в этом браузере!</span>`;
+                }
+            } else {
+                // Get hints about what's missing
+                let errors = [];
+                
+                if (gameEngine.currentLevel === 1) {
+                    if (!code.includes('malloc(sizeof(int))')) errors.push('Добавь выделение памяти через malloc().');
+                    if (!code.includes('*sword_power = 100') && !code.includes('*sword_power=100')) errors.push('Присвой значение через разыменованный указатель.');
+                    if (!code.includes('free(sword_power)')) errors.push('Добавь вызов free().');
+                } else if (gameEngine.currentLevel === 2) {
+                    if (!code.includes('= 42')) errors.push('Присвой переменной в стеке значение 42.');
+                    if (!code.includes('malloc(sizeof(int))')) errors.push('Добавь выделение памяти в куче.');
+                    if (!code.includes('*heap_var = 84') && !code.includes('*heap_var=84')) errors.push('Присвой значение 84 через указатель.');
+                    if (!code.includes('free(heap_var)')) errors.push('Освободи память кучи через free().');
+                } else if (gameEngine.currentLevel === 3) {
+                    if (!code.includes('strncpy(buffer, source, 9)')) errors.push('Добавь strncpy с ограничением длины 9.');
+                    if (!code.includes('buffer[9]') && !code.includes('\'\\0\'')) errors.push('Добавь завершающий нулевой символ.');
+                } else if (gameEngine.currentLevel === 4) {
+                    if (!code.includes('struct Node')) errors.push('Объяви структуру struct Node.');
+                    if (!code.includes('malloc(sizeof(struct Node))')) errors.push('Выдели память для узла.');
+                    if (!code.includes('head->data')) errors.push('Присвой значение head->data.');
+                    if (!code.includes('head->next')) errors.push('Присвой значение head->next.');
+                } else if (gameEngine.currentLevel === 5) {
+                    const freeCount = (code.match(/free\(/g) || []).length;
+                    if (freeCount < 3) errors.push(`Найдено вызовов free(): ${freeCount}, нужно не менее трёх.`);
+                    if (!code.includes('free(arr1)')) errors.push('Добавь free(arr1).');
+                    if (!code.includes('free(arr2)')) errors.push('Добавь free(arr2).');
+                    if (!code.includes('free(arr3)')) errors.push('Добавь free(arr3).');
+                }
+                
+                if (errors.length === 0) {
+                    errors.push('Проверь условия задания и написание кода.');
+                }
+                
+                outputDiv.innerHTML = `<span style="color: #e94560;">✗ Решение пока не совпадает с заданием.</span><br>
+Проверь следующие места:<br>
+${errors.map(e => '• ' + e).join('<br>')}`;
+            }
+        }
+
+        function showHint() {
+            const hintDisplay = document.getElementById('hintDisplay');
+            const hintNumberSpan = document.getElementById('hintNumber');
+            const hintTextDiv = document.getElementById('hintText');
+            
+            try {
+                const levelData = gameEngine.getCurrentLevelData();
+                const challenge = levelData.challenge;
+                
+                hintCount++;
+                
+                if (hintCount <= challenge.hints.length) {
+                    const hintText = challenge.hints[hintCount - 1];
+                    
+                    // Display hint in UI
+                    hintDisplay.style.display = 'block';
+                    hintNumberSpan.textContent = hintCount;
+                    hintTextDiv.textContent = hintText;
+                    
+                    // Animate the hint display
+                    hintDisplay.style.animation = 'none';
+                    setTimeout(() => {
+                        hintDisplay.style.animation = 'slideIn 0.3s ease-out';
+                    }, 10);
+                    
+                } else {
+                    // Show "no more hints" message
+                    hintDisplay.style.display = 'block';
+                    hintNumberSpan.textContent = challenge.hints.length;
+                    hintTextDiv.innerHTML = '<strong>Больше подсказок нет.</strong><br>Попробуй ещё раз! 💪';
+                    hintTextDiv.style.borderLeftColor = '#e94560';
+                    
+                    // Reset border color after a moment
+                    setTimeout(() => {
+                        hintTextDiv.style.borderLeftColor = '#8b5cf6';
+                    }, 3000);
+                }
+            } catch (error) {
+                // Fallback
+                const fallbackHints = [
+                    'Выделение памяти: malloc(sizeof(тип))',
+                    'Присваивание через указатель: *pointer = значение;',
+                    'Освобождение памяти: free(pointer);'
+                ];
+                hintCount++;
+                
+                if (hintCount <= fallbackHints.length) {
+                    hintDisplay.style.display = 'block';
+                    hintNumberSpan.textContent = hintCount;
+                    hintTextDiv.textContent = fallbackHints[hintCount - 1];
+                } else {
+                    hintDisplay.style.display = 'block';
+                    hintNumberSpan.textContent = fallbackHints.length;
+                    hintTextDiv.innerHTML = '<strong>Больше подсказок нет.</strong><br>Попробуй ещё раз! 💪';
+                }
+            }
+        }
+
+        // Start the game loop
+        gameLoop();
+
+        // Add some ambient particles
+        setInterval(() => {
+            const gameCanvas = document.getElementById('gameCanvas');
+            const particle = document.createElement('div');
+            particle.className = 'particle';
+            particle.style.left = Math.random() * 900 + 'px';
+            particle.style.bottom = '0px';
+            gameCanvas.appendChild(particle);
+            setTimeout(() => particle.remove(), 2000);
+        }, 500);
+    </script>
+</body>
+</html>
