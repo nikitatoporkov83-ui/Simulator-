@@ -1,0 +1,1397 @@
+{
+  "title": "Следы программы",
+  "book": "Reverse Engineering for Everyone!",
+  "author": "Kevin Thomas",
+  "url": "https://0xinfection.xyz/reversing/",
+  "acts": [
+    {
+      "title": "Наблюдай и проверяй",
+      "tag": "МЕТОД И ИНСТРУМЕНТЫ",
+      "description": "Символы, доказательства, сборка и первые остановки."
+    },
+    {
+      "title": "Читай состояние машины",
+      "tag": "РЕГИСТРЫ И АДРЕСА",
+      "description": "Ширина записи, расширение, переходы и слоты стека."
+    },
+    {
+      "title": "Объясни изменение",
+      "tag": "ВЕТВЛЕНИЯ И ЭКСПЕРИМЕНТ",
+      "description": "Условия, ABI и проверка своей изменённой копии."
+    }
+  ],
+  "levels": [
+    {
+      "id": "r01",
+      "number": 1,
+      "act": 0,
+      "title": "Имя функции под маской",
+      "goal": "Сопоставь символ бинарного файла с функцией C++.",
+      "source": {
+        "label": "x64 · Part 34: C++ Code",
+        "url": "https://0xinfection.xyz/reversing/pages/part-34-x64-c++-1-code-part-1.html"
+      },
+      "dialogue": [
+        {
+          "who": "ada",
+          "text": "В C++ имя в таблице символов может содержать сведения о типах аргументов. Это называется mangling."
+        },
+        {
+          "who": "gabe",
+          "text": "Сравним вывод nm и nm -C для одной сборки. Буква T обозначает символ в секции кода."
+        },
+        {
+          "who": "steve",
+          "text": "Твоя цель — восстановить сигнатуру функции, а не угадать её по длине имени."
+        }
+      ],
+      "code": "#include <iostream>\n\nint calibrate(int gain, int bias) {\n    return gain * 3 + bias;\n}\n\nint main() {\n    std::cout << calibrate(4, 7) << \"\\n\";\n}\n",
+      "output": "19\n",
+      "evidence": [
+        {
+          "label": "Выделенный символ · GNU ABI, пример вывода nm",
+          "text": "0000000000401126 T _Z9calibrateii"
+        },
+        {
+          "label": "Та же запись после деманглирования · nm -C",
+          "text": "0000000000401126 T calibrate(int, int)"
+        }
+      ],
+      "quiz": {
+        "question": "Что меняет параметр -C у nm?",
+        "options": [
+          "Перекомпилирует исходник",
+          "Показывает читаемые имена C++",
+          "Меняет адреса функций"
+        ],
+        "answer": 1
+      },
+      "task": "Перепиши полную сигнатуру символа из читаемого вывода nm -C: имя и типы двух параметров. Имена параметров и возвращаемый тип не добавляй.",
+      "expected": "calibrate(int, int)",
+      "hint": "Сохрани имя, круглые скобки и оба int через запятую.",
+      "solution": "Ответ: calibrate(int, int). Деманглирование меняет представление имени в отчёте, а не содержимое бинарного файла.",
+      "steps": [
+        {
+          "title": "Найди символ",
+          "values": {
+            "nm": "_Z9calibrateii",
+            "секция": "T — код"
+          },
+          "explain": "Нас интересует имя функции, не числовой адрес."
+        },
+        {
+          "title": "Раскрой имя",
+          "values": {
+            "nm -C": "calibrate(int, int)",
+            "аргументов": "2"
+          },
+          "explain": "Видим две переменные типа int."
+        },
+        {
+          "title": "Сверь с исходником",
+          "values": {
+            "gain": "int",
+            "bias": "int"
+          },
+          "explain": "Сигнатура совпала; имена параметров в ней не требуются."
+        }
+      ],
+      "kind": "text",
+      "supplement": "Авторское упражнение по GNU C++ ABI; в книге этот конкретный символ не приводится.",
+      "minutes": 12
+    },
+    {
+      "id": "r02",
+      "number": 2,
+      "act": 0,
+      "title": "Строка ещё не доказательство",
+      "goal": "Раздели данные в файле и поведение запущенной программы.",
+      "source": {
+        "label": "x86 · Part 2: Techniques",
+        "url": "https://0xinfection.xyz/reversing/pages/part-2-techniques.html"
+      },
+      "dialogue": [
+        {
+          "who": "ada",
+          "text": "Строка в бинарном файле — зацепка. Она сама по себе не доказывает, что программа выведет её при запуске."
+        },
+        {
+          "who": "gabe",
+          "text": "В нашем опыте переменная окружения SIM_MODE отсутствует. В файле найдены обе строки: ACTIVE и IDLE."
+        },
+        {
+          "who": "steve",
+          "text": "Для вывода нужны условия выполнения. Пройди ветку, которая соответствует наблюдаемому окружению."
+        }
+      ],
+      "code": "#include <iostream>\n#include <cstdlib>\n\nint main() {\n    if (std::getenv(\"SIM_MODE\") != nullptr) {\n        std::cout << \"ACTIVE\\n\";\n    } else {\n        std::cout << \"IDLE\\n\";\n    }\n}\n",
+      "output": "IDLE\n",
+      "evidence": [
+        {
+          "label": "Найденные строки · фрагмент strings",
+          "text": "SIM_MODE\nACTIVE\nIDLE"
+        },
+        {
+          "label": "Условие запуска опыта",
+          "text": "Переменная окружения SIM_MODE отсутствует."
+        }
+      ],
+      "quiz": {
+        "question": "Какой вывод обоснован только наличием строки ACTIVE в файле?",
+        "options": [
+          "Строка присутствует среди данных",
+          "Программа всегда печатает ACTIVE",
+          "Ветка ACTIVE уже была выполнена"
+        ],
+        "answer": 0
+      },
+      "task": "Укажи точную строку, которую выведет данная программа при указанном окружении. Кавычки и символ перевода строки не вводи.",
+      "expected": "IDLE",
+      "hint": "getenv вернёт nullptr, если переменная отсутствует.",
+      "solution": "SIM_MODE отсутствует → getenv возвращает nullptr → условие ложно → выполняется else → IDLE.",
+      "steps": [
+        {
+          "title": "Посмотри файл",
+          "values": {
+            "найдено": "ACTIVE и IDLE",
+            "запуск": "ещё не исследован"
+          },
+          "explain": "Это статическое наблюдение."
+        },
+        {
+          "title": "Проверь окружение",
+          "values": {
+            "SIM_MODE": "отсутствует",
+            "getenv": "nullptr"
+          },
+          "explain": "Добавляем конкретное условие запуска."
+        },
+        {
+          "title": "Выбери ветку",
+          "values": {
+            "условие": "false",
+            "вывод": "IDLE"
+          },
+          "explain": "Теперь гипотеза о выводе подтверждена кодом и окружением."
+        }
+      ],
+      "kind": "text",
+      "supplement": "",
+      "minutes": 12
+    },
+    {
+      "id": "r03",
+      "number": 3,
+      "act": 0,
+      "title": "Сборка для наблюдения",
+      "goal": "Подготовь исходник к пошаговой отладке в GCC.",
+      "source": {
+        "label": "x64 · Part 35: C++ Debug",
+        "url": "https://0xinfection.xyz/reversing/pages/part-35-x64-c++-2-debug-part-2.html"
+      },
+      "dialogue": [
+        {
+          "who": "ada",
+          "text": "Чтобы связать машинный код со строками исходника, компилятору нужны отладочные сведения."
+        },
+        {
+          "who": "gabe",
+          "text": "Для первого исследования выберем -g и -O0: отладочные сведения включены, оптимизация отключена."
+        },
+        {
+          "who": "steve",
+          "text": "Это настройки конкретного эксперимента. Даже с ними одна строка C++ не обязана быть одной инструкцией процессора."
+        }
+      ],
+      "code": "#include <iostream>\n\nint main() {\n    int total = 2;\n    total += 5;\n    std::cout << total << \"\\n\";\n}\n",
+      "output": "7\n",
+      "evidence": [
+        {
+          "label": "Полная команда после выбора флагов",
+          "text": "g++ -std=c++17 -g -O0 -Wall -Wextra probe.cpp -o probe"
+        },
+        {
+          "label": "Файлы эксперимента",
+          "text": "probe.cpp — исходный текст\nprobe — полученный исполняемый файл"
+        }
+      ],
+      "quiz": {
+        "question": "Что даёт -g?",
+        "options": [
+          "Гарантирует отсутствие ошибок",
+          "Добавляет отладочные сведения",
+          "Запускает программу сразу"
+        ],
+        "answer": 1
+      },
+      "task": "Введи два флага GCC для этого опыта: сначала добавление отладочных сведений, затем отключение оптимизации. Остальную команду повторять не нужно.",
+      "expected": "-g -O0",
+      "hint": "В -O0 первый знак после дефиса — латинская заглавная O, последний — цифра 0.",
+      "solution": "Нужны -g -O0. Полная команда показана выше. Исходный код сохраняется как probe.cpp.",
+      "steps": [
+        {
+          "title": "Подготовь исходник",
+          "values": {
+            "файл": "probe.cpp",
+            "язык": "C++17"
+          },
+          "explain": "Сохрани весь показанный код."
+        },
+        {
+          "title": "Выбери параметры",
+          "values": {
+            "отладка": "-g",
+            "оптимизация": "-O0"
+          },
+          "explain": "Буква O и цифра 0 различаются."
+        },
+        {
+          "title": "Собери программу",
+          "values": {
+            "результат": "probe",
+            "вывод при запуске": "7"
+          },
+          "explain": "Сборка и запуск — отдельные действия."
+        }
+      ],
+      "kind": "text",
+      "supplement": "Современная учебная настройка GCC; не копия команды из старого скриншота книги.",
+      "minutes": 12
+    },
+    {
+      "id": "r04",
+      "number": 4,
+      "act": 0,
+      "title": "Адрес в памяти ≠ смещение в файле",
+      "goal": "Вычисли положение строки по данным сегмента.",
+      "source": {
+        "label": "x64 · Part 35: C++ Debug",
+        "url": "https://0xinfection.xyz/reversing/pages/part-35-x64-c++-2-debug-part-2.html"
+      },
+      "dialogue": [
+        {
+          "who": "ada",
+          "text": "Виртуальный адрес и смещение в файле — разные координаты. Их нельзя подменять друг другом."
+        },
+        {
+          "who": "gabe",
+          "text": "Для данных внутри файловой части сегмента используй offset = p_offset + (VA − p_vaddr). Здесь p_filesz = 0x100."
+        },
+        {
+          "who": "steve",
+          "text": "Сначала проверь попадание VA в диапазон. Затем выполни вычисление без пропуска промежуточного шага."
+        }
+      ],
+      "code": "#include <iostream>\n#include <cstdint>\n\nint main() {\n    constexpr std::uint64_t file_offset = 0x2000;\n    constexpr std::uint64_t virtual_start = 0x402000;\n    constexpr std::uint64_t string_address = 0x402034;\n    const auto offset = file_offset + (string_address - virtual_start);\n    std::cout << std::hex << \"0x\" << offset << \"\\n\";\n}\n",
+      "output": "0x2034\n",
+      "evidence": [
+        {
+          "label": "Учебная модель файловой части ELF-сегмента",
+          "text": "p_offset = 0x2000\np_vaddr  = 0x402000\np_filesz = 0x100\nVA       = 0x402034"
+        },
+        {
+          "label": "Формула",
+          "text": "0 ≤ VA − p_vaddr < p_filesz\nfile_offset = p_offset + (VA − p_vaddr)"
+        }
+      ],
+      "quiz": {
+        "question": "Когда этой формулы недостаточно для чтения байтов из файла?",
+        "options": [
+          "VA попал в файловую часть сегмента",
+          "Данные лежат в области памяти без соответствующих байтов в файле",
+          "Все числа записаны в hex"
+        ],
+        "answer": 1
+      },
+      "task": "Вычисли смещение строки в файле для данных выше. Ответ запиши шестнадцатеричным числом с префиксом 0x.",
+      "expected": "0x2034",
+      "hint": "0x402034 − 0x402000 = 0x34. Теперь прибавь 0x2000.",
+      "solution": "VA − p_vaddr = 0x34; 0 ≤ 0x34 < 0x100. file_offset = 0x2000 + 0x34 = 0x2034.",
+      "steps": [
+        {
+          "title": "Найди начало сегмента",
+          "values": {
+            "в файле": "0x2000",
+            "в памяти": "0x402000"
+          },
+          "explain": "Один сегмент описан в двух системах координат."
+        },
+        {
+          "title": "Вычисли расстояние",
+          "values": {
+            "VA": "0x402034",
+            "VA − p_vaddr": "0x34"
+          },
+          "explain": "Строка находится на 0x34 байта от начала."
+        },
+        {
+          "title": "Перенеси расстояние",
+          "values": {
+            "p_offset + 0x34": "0x2034",
+            "проверка": "0x34 < 0x100"
+          },
+          "explain": "Получили смещение внутри файловой части."
+        }
+      ],
+      "kind": "hex",
+      "supplement": "Авторское дополнение по ELF. Все адреса здесь модельные, ASLR не моделируется.",
+      "minutes": 12
+    },
+    {
+      "id": "r05",
+      "number": 5,
+      "act": 0,
+      "title": "Построй цепочку вызовов",
+      "goal": "Восстанови маршрут между тремя собственными функциями.",
+      "source": {
+        "label": "x64 · Part 35: C++ Debug",
+        "url": "https://0xinfection.xyz/reversing/pages/part-35-x64-c++-2-debug-part-2.html"
+      },
+      "dialogue": [
+        {
+          "who": "ada",
+          "text": "Функции образуют цепочку вызовов. Адреса полезны, но сначала нужно увидеть отношения между ними."
+        },
+        {
+          "who": "gabe",
+          "text": "В показанном листинге отфильтрованы только вызовы наших функций. Библиотечный вывод не входит в задачу."
+        },
+        {
+          "who": "steve",
+          "text": "Начни с main и проследи вложенные вызовы до самой глубокой функции."
+        }
+      ],
+      "code": "#include <iostream>\n\nint checksum(int value) {\n    return value + 7;\n}\n\nint inspect(int value) {\n    return checksum(value);\n}\n\nint main() {\n    std::cout << inspect(5) << \"\\n\";\n}\n",
+      "output": "12\n",
+      "evidence": [
+        {
+          "label": "Учебная схема вызовов · это не полный дизассемблированный файл",
+          "text": "main:\n    call inspect(int)\n\ninspect(int):\n    call checksum(int)\n\nchecksum(int):\n    ret"
+        }
+      ],
+      "quiz": {
+        "question": "Что означает ребро main → inspect в графе вызовов?",
+        "options": [
+          "main вызывает inspect",
+          "inspect обязательно вызывает main",
+          "Функции расположены подряд в файле"
+        ],
+        "answer": 0
+      },
+      "task": "Запиши последовательность входа в наши функции от внешней к самой глубокой. Используй имена без параметров, разделитель >.",
+      "expected": "main > inspect > checksum",
+      "hint": "Сначала функция с точкой входа на уровне C++, затем её прямой вызов.",
+      "solution": "Порядок входа: main > inspect > checksum. Возвраты происходят в обратном порядке.",
+      "steps": [
+        {
+          "title": "Вход в main",
+          "values": {
+            "активная": "main",
+            "следующий вызов": "inspect"
+          },
+          "explain": "Начало исследуемой цепочки."
+        },
+        {
+          "title": "Вход в inspect",
+          "values": {
+            "активная": "inspect",
+            "ожидает": "main"
+          },
+          "explain": "main ещё не получил результат."
+        },
+        {
+          "title": "Вход в checksum",
+          "values": {
+            "активная": "checksum",
+            "ожидают": "inspect, main"
+          },
+          "explain": "Достигли самой глубокой функции."
+        }
+      ],
+      "kind": "text",
+      "supplement": "",
+      "minutes": 12
+    },
+    {
+      "id": "r06",
+      "number": 6,
+      "act": 0,
+      "title": "Остановка до инструкции",
+      "goal": "Прочитай состояние у точки останова, не забегая вперёд.",
+      "source": {
+        "label": "x64 · Part 35: C++ Debug",
+        "url": "https://0xinfection.xyz/reversing/pages/part-35-x64-c++-2-debug-part-2.html"
+      },
+      "dialogue": [
+        {
+          "who": "ada",
+          "text": "Точка останова останавливает выполнение перед выбранной инструкцией. Стрелка не означает, что строка уже выполнена."
+        },
+        {
+          "who": "gabe",
+          "text": "В модели остановка стоит на counter += 6. Инициализация counter уже завершена."
+        },
+        {
+          "who": "steve",
+          "text": "Отдельно назови значение сейчас и значение после одного шага. Так исчезает ошибка «на один шаг вперёд»."
+        }
+      ],
+      "code": "#include <iostream>\n\nint main() {\n    int counter = 4;\n    counter += 6;\n    std::cout << counter << \"\\n\";\n}\n",
+      "output": "10\n",
+      "evidence": [
+        {
+          "label": "Состояние учебной остановки",
+          "text": "Уже выполнено: int counter = 4;\nСледующая строка: counter += 6;\nСтрока сложения ещё не выполнена."
+        }
+      ],
+      "quiz": {
+        "question": "Когда counter станет равен 10?",
+        "options": [
+          "До инициализации",
+          "Сразу при установке точки останова",
+          "После выполнения counter += 6"
+        ],
+        "answer": 2
+      },
+      "task": "Введи значение counter в момент указанной остановки, до выполнения сложения.",
+      "expected": "4",
+      "hint": "Строка с += пока только следующая к выполнению.",
+      "solution": "Сейчас counter = 4. После шага counter = 4 + 6 = 10. Вывод программы после продолжения: 10.",
+      "steps": [
+        {
+          "title": "Инициализация завершена",
+          "values": {
+            "counter": "4",
+            "следующая строка": "counter += 6;"
+          },
+          "explain": "Остановились до сложения."
+        },
+        {
+          "title": "Выполни один шаг",
+          "values": {
+            "counter": "10",
+            "вычисление": "4 + 6 = 10"
+          },
+          "explain": "Теперь сложение выполнено."
+        },
+        {
+          "title": "Продолжи выполнение",
+          "values": {
+            "stdout": "10",
+            "состояние": "завершено"
+          },
+          "explain": "Вывод подтверждает финальное значение."
+        }
+      ],
+      "kind": "text",
+      "supplement": "",
+      "minutes": 12
+    },
+    {
+      "id": "r07",
+      "number": 7,
+      "act": 1,
+      "title": "Запись в EAX очищает верх RAX",
+      "goal": "Исследуй правило записи в 32-битный регистр x86-64.",
+      "source": {
+        "label": "x86 · Part 10: General-purpose Registers",
+        "url": "https://0xinfection.xyz/reversing/pages/part-10-general-purpose-registers.html"
+      },
+      "dialogue": [
+        {
+          "who": "ada",
+          "text": "В режиме x86-64 запись в EAX обнуляет старшие 32 бита RAX. Это свойство архитектуры."
+        },
+        {
+          "who": "gabe",
+          "text": "Начальное RAX = 0xffffffffffffffff. Выполним mov eax, 42 и сравним обе половины."
+        },
+        {
+          "who": "steve",
+          "text": "Код C++ ниже моделирует результат. Он не обещает использовать именно такой регистр в своей сборке."
+        }
+      ],
+      "code": "#include <iostream>\n#include <cstdint>\n#include <iomanip>\n\nint main() {\n    const std::uint64_t before = 0xffffffffffffffffULL;\n    const std::uint32_t eax = 42;\n    const std::uint64_t after = eax;\n    std::cout << std::hex << \"0x\" << std::setw(16) << std::setfill('0')\n              << after << \"\\n\";\n    (void)before;\n}\n",
+      "output": "0x000000000000002a\n",
+      "evidence": [
+        {
+          "label": "Модель x86-64 · Intel syntax",
+          "text": "RAX до = 0xffffffffffffffff\nmov eax, 42\n42₁₀ = 0x2a"
+        }
+      ],
+      "quiz": {
+        "question": "Что произойдёт со старшими 32 битами RAX?",
+        "options": [
+          "Сохранятся единицы",
+          "Станут нулевыми",
+          "Зависят от знака 42"
+        ],
+        "answer": 1
+      },
+      "task": "Запиши полное значение RAX после инструкции mov eax, 42 в шестнадцатеричном виде.",
+      "expected": "0x000000000000002a",
+      "hint": "Младшие 32 бита получают 0x0000002a, старшие 32 бита — нули.",
+      "solution": "RAX = (0x00000000 × 2³²) + 0x0000002a = 0x000000000000002a.",
+      "steps": [
+        {
+          "title": "Раздели RAX",
+          "values": {
+            "старшие 32": "ffffffff",
+            "младшие 32": "ffffffff"
+          },
+          "explain": "До записи обе половины заполнены единицами."
+        },
+        {
+          "title": "Запиши EAX",
+          "values": {
+            "старшие 32": "00000000",
+            "младшие 32": "0000002a"
+          },
+          "explain": "32-битная запись очищает верхнюю половину."
+        },
+        {
+          "title": "Собери RAX",
+          "values": {
+            "RAX": "000000000000002a",
+            "десятичное": "42"
+          },
+          "explain": "Общий результат снова 64-битный."
+        }
+      ],
+      "kind": "hex",
+      "supplement": "Расширение темы регистров на правило x86-64; не переносить его на запись в AL.",
+      "minutes": 12
+    },
+    {
+      "id": "r08",
+      "number": 8,
+      "act": 1,
+      "title": "AL меняет только один байт",
+      "goal": "Сравни узкую запись с предыдущим экспериментом.",
+      "source": {
+        "label": "x86 · Part 10: General-purpose Registers",
+        "url": "https://0xinfection.xyz/reversing/pages/part-10-general-purpose-registers.html"
+      },
+      "dialogue": [
+        {
+          "who": "ada",
+          "text": "AL — младшие 8 бит RAX. Запись в AL сохраняет остальные 56 бит."
+        },
+        {
+          "who": "gabe",
+          "text": "Поставим в AL значение 0xaa. Следи только за двумя последними шестнадцатеричными цифрами."
+        },
+        {
+          "who": "steve",
+          "text": "Не применяй сюда правило EAX из прошлого уровня: размер назначения имеет значение."
+        }
+      ],
+      "code": "#include <iostream>\n#include <cstdint>\n\nint main() {\n    const std::uint64_t before = 0x1122334455667788ULL;\n    const std::uint64_t after = (before & ~0xffULL) | 0xaaULL;\n    std::cout << std::hex << \"0x\" << after << \"\\n\";\n}\n",
+      "output": "0x11223344556677aa\n",
+      "evidence": [
+        {
+          "label": "Модель x86-64 · Intel syntax",
+          "text": "RAX до = 0x1122334455667788\nmov al, 0xaa\nМаска сохранения = 0xffffffffffffff00"
+        }
+      ],
+      "quiz": {
+        "question": "Сколько бит RAX сохраняется при записи в AL?",
+        "options": [
+          "0",
+          "32",
+          "56"
+        ],
+        "answer": 2
+      },
+      "task": "Вычисли значение RAX после mov al, 0xaa. Дай полное шестнадцатеричное число с 0x.",
+      "expected": "0x11223344556677aa",
+      "hint": "Замени только последний байт 88 на aa.",
+      "solution": "0x1122334455667788 AND 0xffffffffffffff00 = 0x1122334455667700. После OR 0xaa: 0x11223344556677aa.",
+      "steps": [
+        {
+          "title": "До записи",
+          "values": {
+            "верхние 56": "11223344556677",
+            "AL": "88"
+          },
+          "explain": "Отделяем младший байт."
+        },
+        {
+          "title": "Выполни mov al",
+          "values": {
+            "верхние 56": "11223344556677",
+            "AL": "aa"
+          },
+          "explain": "Верхние разряды остаются прежними."
+        },
+        {
+          "title": "Сверь результат",
+          "values": {
+            "RAX": "11223344556677aa",
+            "изменено": "8 бит"
+          },
+          "explain": "Узкая запись отличается от записи в EAX."
+        }
+      ],
+      "kind": "hex",
+      "supplement": "",
+      "minutes": 12
+    },
+    {
+      "id": "r09",
+      "number": 9,
+      "act": 1,
+      "title": "Один байт, два расширения",
+      "goal": "Различи знаковое и нулевое расширение.",
+      "source": {
+        "label": "x86 · Part 10: General-purpose Registers",
+        "url": "https://0xinfection.xyz/reversing/pages/part-10-general-purpose-registers.html"
+      },
+      "dialogue": [
+        {
+          "who": "ada",
+          "text": "Битовый шаблон 0xfe можно расширить двумя способами. MOVSX сохраняет знаковое значение, MOVZX добавляет нули."
+        },
+        {
+          "who": "gabe",
+          "text": "Для 8-битного дополнительного кода 0xfe = 254 − 256 = −2. Беззнаковое значение равно 254."
+        },
+        {
+          "who": "steve",
+          "text": "Сначала установи правило интерпретации. Только потом сравнивай числа."
+        }
+      ],
+      "code": "#include <iostream>\n\nint main() {\n    const unsigned byte = 0xfe;\n    const int sign_extended = byte < 128 ? static_cast<int>(byte)\n                                        : static_cast<int>(byte) - 256;\n    const unsigned zero_extended = byte;\n    std::cout << sign_extended << \" \" << zero_extended << \"\\n\";\n}\n",
+      "output": "-2 254\n",
+      "evidence": [
+        {
+          "label": "Модель инструкций · x86-64, Intel syntax",
+          "text": "AL = 0xfe\nmovsx eax, al   ; знаковое расширение до 32 бит\n\nAL = 0xfe\nmovzx eax, al   ; нулевое расширение до 32 бит"
+        }
+      ],
+      "quiz": {
+        "question": "Каков 32-битный битовый шаблон после MOVSX?",
+        "options": [
+          "0xfffffffe",
+          "0x000000fe",
+          "0x00000002"
+        ],
+        "answer": 0
+      },
+      "task": "Запиши через пробел два десятичных результата: сначала MOVSX (интерпретируй EAX как int32), затем MOVZX (как uint32).",
+      "expected": "-2 254",
+      "hint": "При знаковой интерпретации вычти 256 из 254. При беззнаковой — оставь 254.",
+      "solution": "MOVSX: 0xfffffffe как int32 = −2. MOVZX: 0x000000fe как uint32 = 254. Ответ: -2 254.",
+      "steps": [
+        {
+          "title": "Исходный байт",
+          "values": {
+            "AL": "11111110",
+            "старший бит": "1"
+          },
+          "explain": "Для 8-битного signed это отрицательное число."
+        },
+        {
+          "title": "Знаковое расширение",
+          "values": {
+            "EAX": "fffffffe",
+            "int32": "-2"
+          },
+          "explain": "Новые старшие биты заполняются знаковым битом."
+        },
+        {
+          "title": "Нулевое расширение",
+          "values": {
+            "EAX": "000000fe",
+            "uint32": "254"
+          },
+          "explain": "В этом отдельном опыте старшие биты заполнены нулями."
+        }
+      ],
+      "kind": "text",
+      "supplement": "",
+      "minutes": 12
+    },
+    {
+      "id": "r10",
+      "number": 10,
+      "act": 1,
+      "title": "Куда ведёт относительный JMP",
+      "goal": "Вычисли цель перехода от конца инструкции.",
+      "source": {
+        "label": "x64 · Part 42: Hacking Branches",
+        "url": "https://0xinfection.xyz/reversing/pages/part-42-hacking-branches!.html"
+      },
+      "dialogue": [
+        {
+          "who": "ada",
+          "text": "Относительное смещение применяется к адресу следующей инструкции, а не к её началу."
+        },
+        {
+          "who": "gabe",
+          "text": "JMP начинается по адресу 0x401020, занимает 5 байт и содержит rel32 = −0x15."
+        },
+        {
+          "who": "steve",
+          "text": "Вычисли адрес после инструкции, затем прибавь знаковое смещение. Оба шага нужны."
+        }
+      ],
+      "code": "#include <iostream>\n#include <cstdint>\n\nint main() {\n    constexpr std::int64_t start = 0x401020;\n    constexpr std::int64_t length = 5;\n    constexpr std::int64_t displacement = -0x15;\n    constexpr auto target = start + length + displacement;\n    std::cout << std::hex << \"0x\" << target << \"\\n\";\n}\n",
+      "output": "0x401010\n",
+      "evidence": [
+        {
+          "label": "Учебная модель относительного перехода",
+          "text": "Адрес JMP:    0x401020\nДлина:        5 байт\nБайты:        E9 EB FF FF FF\nrel32:        -0x15\nФормула:      target = start + length + rel32"
+        }
+      ],
+      "quiz": {
+        "question": "Откуда отсчитывается rel32 у этого JMP?",
+        "options": [
+          "От начала файла",
+          "От начала инструкции JMP",
+          "От адреса после инструкции JMP"
+        ],
+        "answer": 2
+      },
+      "task": "Вычисли целевой адрес JMP и запиши его с префиксом 0x.",
+      "expected": "0x401010",
+      "hint": "Сначала 0x401020 + 0x5. Затем вычти 0x15.",
+      "solution": "next_RIP = 0x401020 + 0x5 = 0x401025. target = 0x401025 − 0x15 = 0x401010.",
+      "steps": [
+        {
+          "title": "Найди инструкцию",
+          "values": {
+            "start": "0x401020",
+            "длина": "5"
+          },
+          "explain": "Байты смещения входят в общую длину."
+        },
+        {
+          "title": "Перейди за неё",
+          "values": {
+            "next_RIP": "0x401025",
+            "rel32": "-0x15"
+          },
+          "explain": "Это база для относительного смещения."
+        },
+        {
+          "title": "Прибавь смещение",
+          "values": {
+            "target": "0x401010",
+            "направление": "назад"
+          },
+          "explain": "Знак смещения изменяет направление."
+        }
+      ],
+      "kind": "hex",
+      "supplement": "Авторское упражнение на адресацию x86-64.",
+      "minutes": 12
+    },
+    {
+      "id": "r11",
+      "number": 11,
+      "act": 1,
+      "title": "Найди локальный слот",
+      "goal": "Прочитай адресный операнд относительно RBP.",
+      "source": {
+        "label": "x86 · Part 15: Stack",
+        "url": "https://0xinfection.xyz/reversing/pages/part-15-stack.html"
+      },
+      "dialogue": [
+        {
+          "who": "ada",
+          "text": "Операнд [rbp - 0x14] описывает адрес. Он не равен значению, которое лежит по этому адресу."
+        },
+        {
+          "who": "gabe",
+          "text": "В этой модели кадр использует RBP = 0x7fffffffe120. Размер читаемого операнда — dword, то есть 4 байта."
+        },
+        {
+          "who": "steve",
+          "text": "Сначала вычислим начало слота. Содержимое и допустимость доступа — отдельные вопросы."
+        }
+      ],
+      "code": "#include <iostream>\n#include <cstdint>\n\nint main() {\n    constexpr std::uint64_t rbp = 0x7fffffffe120ULL;\n    constexpr std::uint64_t offset = 0x14;\n    constexpr auto address = rbp - offset;\n    std::cout << std::hex << \"0x\" << address << \"\\n\";\n}\n",
+      "output": "0x7fffffffe10c\n",
+      "evidence": [
+        {
+          "label": "Учебная модель кадра · Intel syntax",
+          "text": "RBP = 0x7fffffffe120\nmov eax, dword ptr [rbp - 0x14]\nАдрес = RBP - 0x14\nШирина чтения = 4 байта"
+        }
+      ],
+      "quiz": {
+        "question": "Что указывает dword ptr в этом операнде?",
+        "options": [
+          "Размер читаемых данных",
+          "Размер всего стека",
+          "Значение RBP"
+        ],
+        "answer": 0
+      },
+      "task": "Вычисли начальный адрес читаемого слота [rbp - 0x14]. Ответ — hex с префиксом 0x.",
+      "expected": "0x7fffffffe10c",
+      "hint": "Вычитание затрагивает младшую часть: 0xe120 − 0x14 = 0xe10c.",
+      "solution": "0x7fffffffe120 − 0x14 = 0x7fffffffe10c. Четыре байта начинаются с вычисленного адреса.",
+      "steps": [
+        {
+          "title": "Найди базу",
+          "values": {
+            "RBP": "0x7fffffffe120",
+            "смещение": "-0x14"
+          },
+          "explain": "В этом опыте RBP служит базой кадра."
+        },
+        {
+          "title": "Вычисли слот",
+          "values": {
+            "адрес": "0x7fffffffe10c",
+            "размер": "4 байта"
+          },
+          "explain": "Отрицательное смещение ведёт к меньшему адресу."
+        },
+        {
+          "title": "Раздели понятия",
+          "values": {
+            "адрес": "известен",
+            "содержимое": "не задано"
+          },
+          "explain": "Из одного адресного выражения значение не следует."
+        }
+      ],
+      "kind": "hex",
+      "supplement": "Конкретная модель кадра, не гарантия размещения переменных любого C++ компилятора.",
+      "minutes": 12
+    },
+    {
+      "id": "r12",
+      "number": 12,
+      "act": 1,
+      "title": "Поймай автора изменения",
+      "goal": "Найди запись по отчёту о watchpoint.",
+      "source": {
+        "label": "x64 · Part 43: Hacking Pointers",
+        "url": "https://0xinfection.xyz/reversing/pages/part-43-hacking-pointers!.html"
+      },
+      "dialogue": [
+        {
+          "who": "ada",
+          "text": "Точка наблюдения помогает найти инструкцию, которая изменила значение. Важен переход «до → после»."
+        },
+        {
+          "who": "gabe",
+          "text": "Ищем изменение total с 3 до 12. В исходнике несколько записей в эту переменную."
+        },
+        {
+          "who": "steve",
+          "text": "Назови полную инструкцию C++, соответствующую этому переходу, а не просто новое значение."
+        }
+      ],
+      "code": "#include <iostream>\n\nint main() {\n    int total = 0;\n    total += 3;\n    total *= 4;\n    total -= 1;\n    std::cout << total << \"\\n\";\n}\n",
+      "output": "11\n",
+      "evidence": [
+        {
+          "label": "Учебный отчёт о наблюдаемой записи",
+          "text": "Watch: total\nOld value: 3\nNew value: 12\nОтчёт относится к уже произошедшему изменению."
+        }
+      ],
+      "quiz": {
+        "question": "Чем этот отчёт отличается от остановки перед строкой?",
+        "options": [
+          "Он показывает переход, который уже произошёл",
+          "Он доказывает, что total больше не изменится",
+          "Он показывает только адрес исходного файла"
+        ],
+        "answer": 0
+      },
+      "task": "Перепиши полную инструкцию из исходника, которая изменила total с 3 на 12, включая точку с запятой.",
+      "expected": "total *= 4;",
+      "hint": "Проверь каждую операцию: 3 × 4 = 12.",
+      "solution": "Переход 3 → 12 вызван строкой total *= 4;. Следующая строка total -= 1; изменит 12 на 11.",
+      "steps": [
+        {
+          "title": "До наблюдаемой записи",
+          "values": {
+            "total": "3",
+            "инструкция": "total *= 4;"
+          },
+          "explain": "Предыдущее сложение уже выполнено."
+        },
+        {
+          "title": "Запись сработала",
+          "values": {
+            "старое": "3",
+            "новое": "12"
+          },
+          "explain": "Watchpoint фиксирует изменение."
+        },
+        {
+          "title": "Продолжи расследование",
+          "values": {
+            "следующая запись": "total -= 1;",
+            "финал": "11"
+          },
+          "explain": "Финальный вывод не заменяет историю изменений."
+        }
+      ],
+      "kind": "text",
+      "supplement": "Авторская модель точки наблюдения; браузер не запускает отладчик.",
+      "minutes": 12
+    },
+    {
+      "id": "r13",
+      "number": 13,
+      "act": 2,
+      "title": "JG и JA расходятся",
+      "goal": "Различи signed и unsigned при одних и тех же битах.",
+      "source": {
+        "label": "x64 · Part 42: Hacking Branches",
+        "url": "https://0xinfection.xyz/reversing/pages/part-42-hacking-branches!.html"
+      },
+      "dialogue": [
+        {
+          "who": "ada",
+          "text": "Одни и те же 32 бита 0xffffffff означают −1 для int32 и 4294967295 для uint32."
+        },
+        {
+          "who": "gabe",
+          "text": "После сравнения с 1 условие JG использует знаковую логику, JA — беззнаковую."
+        },
+        {
+          "who": "steve",
+          "text": "Запиши результат обоих сравнений. Из названия «больше» без типа ответа не получить."
+        }
+      ],
+      "code": "#include <iostream>\n#include <cstdint>\n\nint main() {\n    const std::int32_t signed_value = -1;\n    const std::uint32_t unsigned_value = 0xffffffffu;\n    std::cout << (signed_value > 1) << \" \"\n              << (unsigned_value > 1u) << \"\\n\";\n}\n",
+      "output": "0 1\n",
+      "evidence": [
+        {
+          "label": "Модель x86-64 · 32-битное сравнение",
+          "text": "EAX = 0xffffffff\ncmp eax, 1\nZF = 0, SF = 1, OF = 0, CF = 0\n\nJG: ZF = 0 и SF = OF\nJA: CF = 0 и ZF = 0"
+        }
+      ],
+      "quiz": {
+        "question": "Почему JG и JA могут дать разные результаты?",
+        "options": [
+          "Они сравнивают разные исходные биты",
+          "Они используют разные условия флагов для signed и unsigned",
+          "JA всегда выполняет переход"
+        ],
+        "answer": 1
+      },
+      "task": "Введи два результата через пробел: сначала signed_value > 1, затем unsigned_value > 1u. Используй 0 для false и 1 для true.",
+      "expected": "0 1",
+      "hint": "−1 не больше 1, а 4294967295 больше 1.",
+      "solution": "JG: SF ≠ OF, перехода нет. JA: CF = 0 и ZF = 0, переход есть. Ответ: 0 1.",
+      "steps": [
+        {
+          "title": "Один шаблон битов",
+          "values": {
+            "EAX": "ffffffff",
+            "сравниваем с": "1"
+          },
+          "explain": "Биты сравнения одинаковы."
+        },
+        {
+          "title": "Знаковая ветка",
+          "values": {
+            "значение": "-1",
+            "JG": "не переходить"
+          },
+          "explain": "SF = 1, OF = 0: условие не выполнено."
+        },
+        {
+          "title": "Беззнаковая ветка",
+          "values": {
+            "значение": "4294967295",
+            "JA": "переходить"
+          },
+          "explain": "CF = 0 и ZF = 0: условие выполнено."
+        }
+      ],
+      "kind": "text",
+      "supplement": "",
+      "minutes": 12
+    },
+    {
+      "id": "r14",
+      "number": 14,
+      "act": 2,
+      "title": "Восстанови границу цикла",
+      "goal": "Прочитай ограничение по машинному сравнению.",
+      "source": {
+        "label": "x64 · Part 42: Hacking Branches",
+        "url": "https://0xinfection.xyz/reversing/pages/part-42-hacking-branches!.html"
+      },
+      "dialogue": [
+        {
+          "who": "ada",
+          "text": "В этом уровне ищем границу цикла по листингу, а не дописываем for в исходнике."
+        },
+        {
+          "who": "gabe",
+          "text": "ECX начинается с нуля. Проверка cmp ecx, 5 и jae .done выполняется перед телом."
+        },
+        {
+          "who": "steve",
+          "text": "Отдели последнее значение в теле от числа выполнений тела. Они здесь отличаются на единицу."
+        }
+      ],
+      "code": "#include <iostream>\n\nint main() {\n    int total = 0;\n    for (unsigned index = 0; index < 5; ++index) {\n        total += static_cast<int>(index);\n    }\n    std::cout << total << \"\\n\";\n}\n",
+      "output": "10\n",
+      "evidence": [
+        {
+          "label": "Полный учебный листинг функции · Intel syntax",
+          "text": "sum_indices:\n    xor eax, eax\n    xor ecx, ecx\n.loop:\n    cmp ecx, 5\n    jae .done\n    add eax, ecx\n    inc ecx\n    jmp .loop\n.done:\n    ret"
+        }
+      ],
+      "quiz": {
+        "question": "Каково последнее значение ECX при выполнении add eax, ecx?",
+        "options": [
+          "4",
+          "5",
+          "6"
+        ],
+        "answer": 0
+      },
+      "task": "Сколько раз выполнится инструкция add eax, ecx? Учитывай, что проверка стоит до неё и ECX начинается с 0.",
+      "expected": "5",
+      "hint": "Перечисли значения ECX в теле: 0, 1, 2, 3, 4.",
+      "solution": "Тело выполняется при ECX = 0, 1, 2, 3, 4: всего 5 раз. При ECX = 5 переход JAE завершает цикл. EAX = 0 + 1 + 2 + 3 + 4 = 10.",
+      "steps": [
+        {
+          "title": "Инициализация",
+          "values": {
+            "ECX": "0",
+            "EAX": "0"
+          },
+          "explain": "До первого сложения проверяется граница."
+        },
+        {
+          "title": "Последнее тело",
+          "values": {
+            "ECX": "4",
+            "EAX после add": "10"
+          },
+          "explain": "Четвёрка ещё меньше пяти."
+        },
+        {
+          "title": "Выход",
+          "values": {
+            "ECX": "5",
+            "JAE": "выполнен"
+          },
+          "explain": "Пятое значение счётчика уже не попадает в тело."
+        }
+      ],
+      "kind": "text",
+      "supplement": "Схематический листинг написан для упражнения и не выдается за вывод конкретной версии GCC.",
+      "minutes": 12
+    },
+    {
+      "id": "r15",
+      "number": 15,
+      "act": 2,
+      "title": "Аргументы спрятаны в регистрах",
+      "goal": "Восстанови вызов по правилам System V AMD64 ABI.",
+      "source": {
+        "label": "x64 · Part 35: C++ Debug",
+        "url": "https://0xinfection.xyz/reversing/pages/part-35-x64-c++-2-debug-part-2.html"
+      },
+      "dialogue": [
+        {
+          "who": "ada",
+          "text": "В этом опыте используется System V AMD64 ABI для Linux x86-64. Первые два целочисленных аргумента передаются через EDI и ESI."
+        },
+        {
+          "who": "gabe",
+          "text": "Перед вызовом calibrate EDI = 4, ESI = 7. Функция возвращает gain × 3 + bias через EAX."
+        },
+        {
+          "who": "steve",
+          "text": "Применяй именно указанное соглашение: у Windows x64 набор регистров для аргументов другой."
+        }
+      ],
+      "code": "#include <iostream>\n\nint calibrate(int gain, int bias) {\n    return gain * 3 + bias;\n}\n\nint main() {\n    std::cout << calibrate(4, 7) << \"\\n\";\n}\n",
+      "output": "19\n",
+      "evidence": [
+        {
+          "label": "Учебный фрагмент вызова · System V AMD64, Intel syntax",
+          "text": "mov edi, 4\nmov esi, 7\ncall calibrate\n\ncalibrate:\n    lea eax, [rdi + rdi * 2]\n    add eax, esi\n    ret"
+        }
+      ],
+      "quiz": {
+        "question": "Какой аргумент здесь находится в ESI?",
+        "options": [
+          "gain",
+          "bias",
+          "Возвращаемый результат"
+        ],
+        "answer": 1
+      },
+      "task": "Вычисли десятичное значение EAX после возврата calibrate для заданных регистров.",
+      "expected": "19",
+      "hint": "gain = 4, bias = 7. Сначала 4 × 3, затем + 7.",
+      "solution": "EAX = gain × 3 + bias = 4 × 3 + 7 = 12 + 7 = 19.",
+      "steps": [
+        {
+          "title": "Перед вызовом",
+          "values": {
+            "EDI / gain": "4",
+            "ESI / bias": "7"
+          },
+          "explain": "Сопоставляем регистры с порядком параметров."
+        },
+        {
+          "title": "LEA вычисляет",
+          "values": {
+            "EAX": "12",
+            "вычисление": "4 + 4 × 2"
+          },
+          "explain": "LEA здесь считает адресное выражение, не читая память."
+        },
+        {
+          "title": "Возврат",
+          "values": {
+            "EAX": "19",
+            "вычисление": "12 + 7"
+          },
+          "explain": "RET передаёт управление обратно вызывающему коду."
+        }
+      ],
+      "kind": "text",
+      "supplement": "Авторское дополнение по System V AMD64 ABI; схемы книги для других платформ не смешиваются с ним.",
+      "minutes": 12
+    },
+    {
+      "id": "r16",
+      "number": 16,
+      "act": 2,
+      "title": "Исправь строку в своей копии",
+      "goal": "Определи точную замену байта без изменения длины.",
+      "source": {
+        "label": "x64 · Part 36: C++ Hacking",
+        "url": "https://0xinfection.xyz/reversing/pages/part-36-x64-c++-3-hacking-part-3.html"
+      },
+      "dialogue": [
+        {
+          "who": "ada",
+          "text": "Книга показывает изменение строки в учебном бинарнике. Повторим идею на нашей собственной программе."
+        },
+        {
+          "who": "gabe",
+          "text": "Нужно заменить MODE_A на MODE_B. Обе строки занимают 6 символов плюс завершающий нулевой байт."
+        },
+        {
+          "who": "steve",
+          "text": "Меняем только последний символ. Все остальные байты, включая 00, должны сохраниться."
+        }
+      ],
+      "code": "#include <iostream>\n\nint main() {\n    const char* label = \"MODE_A\";\n    std::cout << label << \"\\n\";\n}\n",
+      "output": "MODE_A\n",
+      "evidence": [
+        {
+          "label": "Байты учебной строки · ASCII",
+          "text": "Смещение:  +0 +1 +2 +3 +4 +5 +6\nДо:         4D 4F 44 45 5F 41 00\nСимволы:     M  O  D  E  _  A \\0\nПосле:      4D 4F 44 45 5F ?? 00"
+        },
+        {
+          "label": "Условия опыта",
+          "text": "Меняем копию собственного файла.\nРазмер строки и всего файла остаётся прежним.\nПроверяем вывод до и после изменения."
+        }
+      ],
+      "quiz": {
+        "question": "Почему нельзя произвольно записать более длинную строку в тот же участок?",
+        "options": [
+          "Она может перезаписать соседние данные",
+          "Бинарник автоматически расширит участок",
+          "Длинные строки запрещены в C++"
+        ],
+        "answer": 0
+      },
+      "task": "Каким одним байтом ASCII нужно заменить 41, чтобы получить MODE_B? Введи две шестнадцатеричные цифры.",
+      "expected": "42",
+      "hint": "ASCII-код A = 0x41. Код следующей буквы B = 0x42.",
+      "solution": "Меняется байт по смещению +5: 0x41 → 0x42. Длина остаётся 7 байт с учётом \\0. Получится MODE_B.",
+      "steps": [
+        {
+          "title": "Найди изменяемый байт",
+          "values": {
+            "символ": "A",
+            "смещение": "+5",
+            "hex": "41"
+          },
+          "explain": "Проверяем контекст всей строки."
+        },
+        {
+          "title": "Замени один байт",
+          "values": {
+            "символ": "B",
+            "смещение": "+5",
+            "hex": "42"
+          },
+          "explain": "Размер участка не меняется."
+        },
+        {
+          "title": "Сверь границы",
+          "values": {
+            "нулевой байт": "+6 сохранён",
+            "результат": "MODE_B"
+          },
+          "explain": "В этом браузере показана модель; проверенная копия создана отдельно."
+        }
+      ],
+      "kind": "byte",
+      "supplement": "",
+      "minutes": 12
+    },
+    {
+      "id": "r17",
+      "number": 17,
+      "act": 2,
+      "title": "Изменение памяти не равно изменению файла",
+      "goal": "Предскажи поведение после нового запуска.",
+      "source": {
+        "label": "x64 · Part 41: Hacking Variables",
+        "url": "https://0xinfection.xyz/reversing/pages/part-41-hacking-variables!.html"
+      },
+      "dialogue": [
+        {
+          "who": "ada",
+          "text": "Редактирование переменной в работающем процессе меняет память этого процесса."
+        },
+        {
+          "who": "gabe",
+          "text": "В опыте включили training только через модель отладчика. Исполняемый файл и исходник не меняли."
+        },
+        {
+          "who": "steve",
+          "text": "После нового запуска инициализация выполняется заново. Отличай временное состояние от постоянного изменения."
+        }
+      ],
+      "code": "#include <iostream>\n\nint main() {\n    bool training = false;\n    std::cout << (training ? \"ON\" : \"OFF\") << \"\\n\";\n}\n",
+      "output": "OFF\n",
+      "evidence": [
+        {
+          "label": "Журнал учебного эксперимента",
+          "text": "1. Запуск: training = false.\n2. В памяти текущего процесса: training = true.\n3. Текущий процесс печатает ON.\n4. Процесс завершён.\n5. Запускается тот же неизменённый файл."
+        }
+      ],
+      "quiz": {
+        "question": "Что должно измениться, чтобы следующая загрузка файла сохранила новый вариант программы?",
+        "options": [
+          "Только переменная завершённого процесса",
+          "Постоянный источник состояния, например сам файл или конфигурация",
+          "Положение окна отладчика"
+        ],
+        "answer": 1
+      },
+      "task": "Какую строку напечатает программа при шаге 5, если окружение и файл не менялись?",
+      "expected": "OFF",
+      "hint": "В начале каждого запуска выполняется bool training = false;.",
+      "solution": "Новый процесс снова инициализирует training = false. Поэтому вывод после повторного запуска: OFF.",
+      "steps": [
+        {
+          "title": "Первый запуск",
+          "values": {
+            "training": "false",
+            "файл": "не изменён"
+          },
+          "explain": "Инициализация задаёт исходное состояние."
+        },
+        {
+          "title": "Изменение в памяти",
+          "values": {
+            "training": "true",
+            "текущий вывод": "ON"
+          },
+          "explain": "Изменение относится к этому процессу."
+        },
+        {
+          "title": "Новый запуск",
+          "values": {
+            "training": "false",
+            "вывод": "OFF"
+          },
+          "explain": "Состояние предыдущего процесса не переносится автоматически."
+        }
+      ],
+      "kind": "text",
+      "supplement": "",
+      "minutes": 12
+    },
+    {
+      "id": "r18",
+      "number": 18,
+      "act": 2,
+      "title": "Собери доказательный отчёт",
+      "goal": "Соедини аргументы, вычисление и проверку строки.",
+      "source": {
+        "label": "x64 · Part 36: C++ Hacking",
+        "url": "https://0xinfection.xyz/reversing/pages/part-36-x64-c++-3-hacking-part-3.html"
+      },
+      "dialogue": [
+        {
+          "who": "ada",
+          "text": "Финальное дело: в отчёте нужно разделить исходные данные, действие и наблюдаемый результат."
+        },
+        {
+          "who": "gabe",
+          "text": "В своей копии заменили LAB_OK на LAB_GO без изменения длины. Числовая функция и её аргументы не менялись."
+        },
+        {
+          "who": "steve",
+          "text": "Вычисли число, проверь метку и запиши всю итоговую строку. Одного слова «работает» для отчёта недостаточно."
+        }
+      ],
+      "code": "#include <iostream>\n\nint transform(int value, int delta) {\n    return (value - delta) * 3;\n}\n\nint main() {\n    std::cout << \"LAB_OK \" << transform(9, 2) << \"\\n\";\n}\n",
+      "output": "LAB_OK 21\n",
+      "evidence": [
+        {
+          "label": "Полные условия контрольного опыта",
+          "text": "ABI: System V AMD64\nEDI = 9, ESI = 2\ntransform(value, delta) = (value - delta) × 3\nСтрока до:    LAB_OK\nСтрока после: LAB_GO\nОстальной код и аргументы не менялись.\nФормат вывода: <метка><пробел><число>"
+        }
+      ],
+      "quiz": {
+        "question": "Какое наблюдение подтверждает, что числовая часть сохранилась?",
+        "options": [
+          "Имя файла не изменилось",
+          "После изменения результат transform(9, 2) по-прежнему 21",
+          "Размер шрифта в терминале тот же"
+        ],
+        "answer": 1
+      },
+      "task": "Введи всю строку вывода изменённой копии: новую метку, один пробел и числовой результат.",
+      "expected": "LAB_GO 21",
+      "hint": "(9 − 2) × 3 = 7 × 3. Используй метку после изменения.",
+      "solution": "Аргументы: 9 и 2. Результат: (9 − 2) × 3 = 21. Новая метка: LAB_GO. Итоговая строка: LAB_GO 21.",
+      "steps": [
+        {
+          "title": "Зафиксируй вход",
+          "values": {
+            "value": "9",
+            "delta": "2"
+          },
+          "explain": "Значения аргументов известны до изменения."
+        },
+        {
+          "title": "Восстанови вычисление",
+          "values": {
+            "разность": "7",
+            "результат": "21"
+          },
+          "explain": "Числовая функция осталась прежней."
+        },
+        {
+          "title": "Проверь весь вывод",
+          "values": {
+            "метка": "LAB_GO",
+            "stdout": "LAB_GO 21"
+          },
+          "explain": "Отчёт объединяет два независимых результата."
+        }
+      ],
+      "kind": "text",
+      "supplement": "",
+      "minutes": 12
+    }
+  ]
+}
