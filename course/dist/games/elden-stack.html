@@ -3,6 +3,23 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script src="../course.js"></script>
+    <script>
+      // Игра доступна после того, как в каждом уроке пройдены вопрос и практика.
+      (() => {
+        let allowed = false;
+        try {
+          const progress = JSON.parse(localStorage.getItem('simulator-cpp-course-v2') || 'null');
+          const lessons = window.COURSE && window.COURSE.lessons;
+          allowed = !!(progress && progress.version === 2 && Array.isArray(lessons) && lessons.length === 40 &&
+            progress.quiz && progress.practice && lessons.every(lesson => progress.quiz[lesson.id] === true && progress.practice[lesson.id] === true));
+        } catch (_) { /* Если прогресс недоступен, покажем условие открытия в разделе игр. */ }
+        if (!allowed) {
+          document.documentElement.style.visibility = 'hidden';
+          window.location.replace('../index.html#games');
+        }
+      })();
+    </script>
     <title>Elden Stack — игра про память и язык C</title>
     <style>
         * {

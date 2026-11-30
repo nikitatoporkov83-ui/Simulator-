@@ -323,13 +323,14 @@
     return `${intro('НАСТРОЙКИ','Настройки','Управляй озвучкой наставников.')}<div class="voice-settings"><div class="eyebrow">ОЗВУЧКА</div><h2>Голос наставника</h2><label class="voice-switch"><span><strong>Озвучивать объяснения и задания</strong><small>Наставник читает текст автоматически, когда открывается урок или подсказка.</small></span><input id="voice-enabled" type="checkbox" role="switch" ${enabled?'checked':''}><span class="switch-track" aria-hidden="true"></span></label><p class="small muted">Голоса зависят от настроек устройства. На некоторых устройствах может потребоваться установить русский голос.</p><p id="voice-settings-status" class="small" role="status"></p></div>`;
   }
   function gamesPage() {
+    const count = completed(), unlocked = lessons.length === 40 && count === 40;
     return `${intro('ИГРЫ И ПРАКТИКА','Учись в игре','Исследуй задачи программирования в своём темпе.')}
     <section class="games-card">
       <div class="games-art" aria-hidden="true"><span>⚔</span><strong>ELDEN<br>STACK</strong><small>БАШНЯ ПАМЯТИ</small></div>
       <div class="games-content"><div class="games-tags"><span>5 уровней</span><span>Продвинутый</span><span>Язык C</span></div>
         <h2>Elden Stack</h2><p>Прыгай по платформам и помогай герою разбираться с указателями, памятью и структурами данных.</p>
         <p class="games-note">Подойдёт после знакомства с указателями. В игре задания на языке C; проверка ищет нужные элементы в коде и не запускает компилятор.</p>
-        <div class="button-row"><a class="button primary" href="games/elden-stack.html?v=20261130-ru-hints">Играть</a><a class="text-link" href="games/README-Elden-Stack.md" target="_blank" rel="noopener">Об игре и авторе</a></div>
+        ${unlocked ? `<div class="button-row"><a class="button primary" href="games/elden-stack.html?v=20261201-unlock">Играть</a><a class="text-link" href="games/README-Elden-Stack.md" target="_blank" rel="noopener">Об игре и авторе</a></div>` : `<div class="games-lock" role="status"><strong>🔒 Игра откроется после 40 уроков</strong><p>Пройдено ${count} из 40. Чтобы пройти урок, ответь на вопрос и выполни практику.</p><div class="bar" role="progressbar" aria-label="Прогресс курса" aria-valuemin="0" aria-valuemax="40" aria-valuenow="${count}"><div style="width:${pct(count,40)}%"></div></div><div class="button-row"><a class="button primary" href="#lesson/${next().id}">Продолжить обучение</a><a class="text-link" href="games/README-Elden-Stack.md" target="_blank" rel="noopener">Об игре и авторе</a></div></div>`} 
         <p class="small muted">Управление: стрелки или A/D, прыжок — пробел, W или ↑. Прогресс хранится в этом браузере.</p>
       </div>
     </section>`;
