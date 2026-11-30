@@ -11,9 +11,21 @@
     if(!people[who])who='ada';if(!moods[mood])mood='neutral';
     return `<div class="portrait ${who} ${mood} ${extra}" role="img" aria-label="${people[who].name} ${moods[mood]}"></div>`;
   }
-  function say(who,text,mood='neutral',label='',compact=false) {
+  function highlightText(text,terms) {
+    if(!terms?.length)return esc(text);
+    const escaped=terms.map(term=>term.replace(/[^A-Za-z0-9_]/g,'\\$&')).sort((a,b)=>b.length-a.length);
+    const re=new RegExp('(^|[^A-Za-z0-9_])('+escaped.join('|')+')(?![A-Za-z0-9_])','g');
+    let result='',at=0,match;
+    while((match=re.exec(text))) {
+      const pos=match.index+match[1].length;
+      result+=esc(text.slice(at,pos))+'<span class="new-concept">'+esc(match[2])+'</span>';
+      at=pos+match[2].length;
+    }
+    return result+esc(text.slice(at));
+  }
+  function say(who,text,mood='neutral',label='',compact=false,concepts=[]) {
     if(!people[who])who='ada';
-    return `<div class="mentor-dialogue ${mood} ${compact?'compact':''}" data-voice-who="${who}">${portrait(who,mood)}<div class="speech"><div class="speech-head"><strong>${people[who].name}</strong><span>${esc(label||people[who].role)}</span></div><p class="mentor-spoken-text">${esc(text)}</p><p class="voice-playback-status" role="status" hidden></p>${voiceEnabled()?'':'<p class="voice-help">Озвучка выключена. <a href="#settings">Включить в настройках</a></p>'}</div></div>`;
+    return `<div class="mentor-dialogue ${mood} ${compact?'compact':''}" data-voice-who="${who}">${portrait(who,mood)}<div class="speech"><div class="speech-head"><strong>${people[who].name}</strong><span>${esc(label||people[who].role)}</span></div><p class="mentor-spoken-text">${highlightText(text,concepts)}</p><p class="voice-playback-status" role="status" hidden></p>${voiceEnabled()?'':'<p class="voice-help">Озвучка выключена. <a href="#settings">Включить в настройках</a></p>'}</div></div>`;
   }
   const voiceKey='simulator-voice-enabled';
   let enabled=true, lastSpoken='';

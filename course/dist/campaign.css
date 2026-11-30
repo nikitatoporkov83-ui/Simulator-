@@ -50,3 +50,7 @@
 .cpp-word-label{display:block;font-size:.7rem;font-weight:700;letter-spacing:.08em;color:#aebdb5;margin-bottom:6px}
 .cpp-word-example{white-space:pre-wrap;font:.9rem/1.55 var(--mono);color:#bfe5d1;background:#111d1a;border-radius:8px;padding:10px 12px;margin:12px 0 0}
 .cpp-word-example[hidden]{display:none}
+
+.mentor-dialogue .new-concept,.code-view .new-concept,.code-view .cpp-word.new-concept{color:#ff7777;font-weight:700;text-decoration-color:#ff7777}
+.concept-key{color:#ff9b9b}
+@media (forced-colors:active){.new-concept{text-decoration:underline}}
