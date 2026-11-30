@@ -13,22 +13,46 @@
   }
   function say(who,text,mood='neutral',label='',compact=false) {
     if(!people[who])who='ada';
-    return `<div class="mentor-dialogue ${mood} ${compact?'compact':''}">${portrait(who,mood)}<div class="speech"><div class="speech-head"><strong>${people[who].name}</strong><span>${esc(label||people[who].role)}</span></div><p class="mentor-spoken-text">${esc(text)}</p>${voiceControls(who)}</div></div>`;
+    return `<div class="mentor-dialogue ${mood} ${compact?'compact':''}" data-voice-who="${who}">${portrait(who,mood)}<div class="speech"><div class="speech-head"><strong>${people[who].name}</strong><span>${esc(label||people[who].role)}</span></div><p class="mentor-spoken-text">${esc(text)}</p></div></div>`;
   }
-  function voiceControls(who) {
-    return `<div class="mentor-audio"><button type="button" class="mentor-voice" data-speak-mentor="${who}">🔊 Озвучить</button><button type="button" class="mentor-voice" data-stop-mentor>Остановить</button><span class="mentor-voice-status" role="status"></span></div>`;
+  const voiceKey='simulator-voice-enabled';
+  let enabled=false, lastSpoken='';
+  try { enabled=localStorage.getItem(voiceKey)==='true'; } catch {}
+  function voiceEnabled(){ return enabled; }
+  function setVoiceEnabled(on) {
+    enabled=!!on;
+    try {localStorage.setItem(voiceKey,String(enabled));} catch {}
+    window.MentorVoices?.stop();
+    lastSpoken='';
   }
-  document.addEventListener('click', e => {
-    const button=e.target.closest('[data-speak-mentor], [data-stop-mentor]');
-    if(!button) return;
-    const voice=window.MentorVoices, box=button.closest('.speech, .briefing-speech'), status=box?.querySelector('.mentor-voice-status');
-    if(!voice?.supported){if(status)status.textContent='Озвучка недоступна в этом браузере.';return;}
-    if(button.hasAttribute('data-stop-mentor')){voice.stop();if(status)status.textContent='';return;}
-    const who=({steve:'steven',gabe:'gaben',ada:'ada'})[button.dataset.speakMentor];
-    const phrase=box?.querySelector('.mentor-spoken-text')?.textContent;
-    try { voice.speak(who,phrase||'',{onState:(state)=>{if(status)status.textContent=state==='error'?'Не удалось включить озвучку.':state==='speaking'?'Наставник говорит…':'';}}); }
-    catch(error){if(status)status.textContent=error.message;}
+  function speakNode(node) {
+    if(!enabled || !node || !node.isConnected || !node.getClientRects().length) return;
+    const who=({steve:'steven',gabe:'gaben',ada:'ada'})[node.closest('[data-voice-who]')?.dataset.voiceWho];
+    const phrase=node.textContent.trim(), key=location.hash+'|'+who+'|'+phrase;
+    if(!who || !phrase || key===lastSpoken) return;
+    try {
+      window.MentorVoices.speak(who,phrase,{onState:state=>{
+        if(state==='error') console.warn('Не удалось воспроизвести голос наставника.');
+      }});
+      lastSpoken=key;
+    } catch(error) { console.warn('Озвучка наставника:',error.message); }
+  }
+  document.addEventListener('DOMContentLoaded',()=>{
+    const content=document.getElementById('content');
+    if(!content)return;
+    let pending;
+    new MutationObserver(records=>{
+      let found=null;
+      for(const record of records)for(const added of record.addedNodes) {
+        if(added.nodeType!==1)continue;
+        const candidate=added.matches?.('.mentor-spoken-text')?added:added.querySelector?.('.mentor-spoken-text');
+        if(candidate && !candidate.closest('details:not([open])')) found=candidate;
+      }
+      if(found){ clearTimeout(pending); pending=setTimeout(()=>speakNode(found),80); }
+    }).observe(content,{childList:true,subtree:true});
+    setTimeout(()=>speakNode(content.querySelector('.mentor-spoken-text')),100);
   });
-  window.addEventListener('hashchange',()=>window.MentorVoices?.stop());
-  window.Mentors = {people,portrait,say,voiceControls};
+  window.addEventListener('hashchange',()=>{window.MentorVoices?.stop();lastSpoken='';});
+  window.Mentors = {people,portrait,say,voiceEnabled,setVoiceEnabled};
+
 })();

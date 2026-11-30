@@ -1,9 +1,19 @@
 (() => {
   const profiles = Object.freeze({
-    steven: Object.freeze({ name: 'Стивен', rate: 0.98, pitch: 1.02 }),
-    gaben: Object.freeze({ name: 'Габен', rate: 0.86, pitch: 0.78 }),
-    ada: Object.freeze({ name: 'Ада', rate: 1.02, pitch: 1.22 }),
+    steven: Object.freeze({ name: 'Стивен', gender: 'male', rate: 0.99, pitch: 1.0 }),
+    gaben: Object.freeze({ name: 'Габен', gender: 'male', rate: 0.9, pitch: 0.92 }),
+    ada: Object.freeze({ name: 'Ада', gender: 'female', rate: 0.97, pitch: 1.04 }),
   });
+
+  // SpeechSynthesisVoice exposes a name but no gender field.
+  const voiceNames = {
+    male: ['yuri', 'yury', 'юрий', 'pavel', 'павел', 'dmitry', 'dmitri', 'дмитрий',
+      'nikolai', 'николай', 'aleksandr', 'alexander', 'александр', 'artem', 'артем', 'артём',
+      'aidar', 'айдар', 'eugene', 'евгений', 'lev', 'лев'],
+    female: ['milena', 'милена', 'katya', 'катя', 'irina', 'ирина', 'svetlana', 'светлана',
+      'tatyana', 'татьяна', 'alena', 'алена', 'алёна', 'zariya', 'заря', 'dariya', 'дарья',
+      'xenia', 'kseniya', 'ксения', 'masha', 'маша'],
+  };
 
   const engine = window.speechSynthesis;
   const supported = Boolean(engine && window.SpeechSynthesisUtterance);
@@ -13,6 +23,15 @@
     return supported
       ? engine.getVoices().filter(voice => /^ru(?:[-_]|$)/i.test(voice.lang))
       : [];
+  }
+
+  function voicesFor(character) {
+    if (!Object.hasOwn(profiles, character)) return [];
+    const names = voiceNames[profiles[character].gender];
+    return russianVoices().filter(voice => {
+      const tokens = voice.name.toLowerCase().split(/[^\p{L}]+/u);
+      return tokens.some(token => names.includes(token.replace(/neural$/, '')));
+    });
   }
 
   function stop() {
@@ -27,17 +46,21 @@
     const phrase = text.trim();
     if (!phrase) throw new Error('Напиши, что должен сказать персонаж.');
 
-    stop();
     const profile = profiles[character];
-    const voices = russianVoices();
-    const preferredNames = character === 'ada'
-      ? /milena|katya|irina|svetlana|tatyana|alena|zariya|милена|катя|ирина|светлана|татьяна|ал[её]на|заря/i
-      : /yuri|dmitry|dmitri|pavel|nikolai|aleksandr|artem|юрий|дмитрий|павел|николай|александр|арт[её]м/i;
+    const voices = voicesFor(character);
+    const firstVoice = voices.find(item => item.default) ?? voices[0];
+    const alternate = character === 'gaben' && firstVoice
+      ? voices.find(item => item.voiceURI !== firstVoice.voiceURI && item.name !== firstVoice.name)
+      : undefined;
     const voice = voices.find(item => item.voiceURI === voiceURI)
-      ?? voices.find(item => preferredNames.test(item.name))
-      ?? voices.find(item => item.default)
-      ?? voices[0];
+      ?? alternate
+      ?? firstVoice;
+    if (!voice) {
+      const kind = profile.gender === 'female' ? 'женский' : 'мужской';
+      throw new Error(`Для персонажа «${profile.name}» не найден ${kind} русский голос. Проверь голоса синтеза речи в настройках устройства.`);
+    }
 
+    stop();
     // Short utterances avoid engines cutting off long paragraphs.
     const parts = phrase.match(/.{1,150}(?:[.!?…](?=\s|$)|(?=\s|$))|.{1,150}/gu);
     const chunks = parts.map(part => part.trim()).filter(Boolean);
@@ -47,7 +70,7 @@
       utterance.lang = 'ru-RU';
       utterance.rate = profile.rate;
       utterance.pitch = profile.pitch;
-      if (voice) utterance.voice = voice;
+      utterance.voice = voice;
 
       utterance.onstart = () => {
         if (activeUtterance === utterance && index === 0) onState('speaking');
@@ -79,5 +102,5 @@
     play(0);
   }
 
-  window.MentorVoices = Object.freeze({ profiles, supported, russianVoices, speak, stop });
+  window.MentorVoices = Object.freeze({ profiles, supported, russianVoices, voicesFor, speak, stop });
 })();

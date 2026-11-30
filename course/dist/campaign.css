@@ -12,11 +12,14 @@
 /* Keep navigation reachable on short screens. */
 #sidebar{overflow-y:auto}
 
-/* Независимое моргание: изображение и выражение лица не переключаются. */
-.portrait{position:relative}
-.portrait:not(.happy)::before,.portrait:not(.happy)::after{content:"";position:absolute;top:35%;width:8%;height:6%;border-radius:50%;background:#e7a77e;border-bottom:2px solid #49342e;opacity:0;pointer-events:none;animation:mentor-blink 5s infinite}
-.portrait:not(.happy)::before{left:43%}.portrait:not(.happy)::after{left:60%}
-.portrait.ada:not(.happy)::before{left:45%}.portrait.ada:not(.happy)::after{left:62%}
-@keyframes mentor-blink{0%,94%,97%,100%{opacity:0}95%,96%{opacity:1}}
-.mentor-audio{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}.mentor-voice{font:inherit;color:#f6d64a;background:#19292a;border:1px solid #52625b;border-radius:9px;padding:7px 10px;cursor:pointer}.mentor-voice:hover,.mentor-voice:focus-visible{background:#34463c}.mentor-voice-status{font-size:.85rem;color:#b5c4c3}.mentor-spoken-text{white-space:pre-line}
-@media(prefers-reduced-motion:reduce){.portrait::before,.portrait::after{animation:none!important}}
+
+/* Отдельные кадры век, плавное моргание раз в четыре секунды. */
+.portrait{position:relative;background-size:100% 100%!important;background-position:center!important}
+.portrait.steve{background-image:url('assets/steve-open.webp');--closed:url('assets/steve-closed.webp')}
+.portrait.gabe{background-image:url('assets/gabe-open.webp');--closed:url('assets/gabe-closed.webp')}
+.portrait.ada{background-image:url('assets/ada-open.webp');--closed:url('assets/ada-closed.webp')}
+.portrait::before{content:"";position:absolute;inset:0;background-image:var(--closed);background-size:100% 100%;background-repeat:no-repeat;clip-path:inset(25% 20% 53% 30%);opacity:0;pointer-events:none;animation:eyelid-blink 4s ease-in-out infinite}
+@keyframes eyelid-blink{0%,92%,100%{opacity:0;clip-path:inset(25% 20% 75% 30%)}95%,97%{opacity:1;clip-path:inset(25% 20% 53% 30%)}}
+.cast{gap:12px}.cast-person{width:clamp(88px, 10vw, 160px);margin:0;transform:none}.cast-person .portrait{width:100%;transform:none}.cast-person span{bottom:0}
+.voice-settings{max-width:760px;background:#1a2527;border:1px solid #40534e;border-radius:16px;padding:28px}.voice-switch{display:flex;align-items:center;justify-content:space-between;gap:20px;cursor:pointer;margin:24px 0}.voice-switch strong,.voice-switch small{display:block}.voice-switch small{color:#b2c2bc;margin-top:8px}.voice-switch input{position:absolute;opacity:0}.switch-track{width:56px;height:32px;background:#58675e;border-radius:20px;position:relative;flex:none;transition:background .2s}.switch-track:after{content:"";position:absolute;top:4px;left:4px;width:24px;height:24px;background:white;border-radius:50%;transition:transform .2s}.voice-switch input:checked+.switch-track{background:#ffd13d}.voice-switch input:checked+.switch-track:after{transform:translateX(24px)}.voice-switch input:focus-visible+.switch-track{outline:3px solid white;outline-offset:3px}
+@media(prefers-reduced-motion:reduce){.portrait::before{animation:none!important}}

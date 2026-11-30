@@ -96,7 +96,7 @@
   }
   function intro(label,title,description) { return `<div class="page-intro"><div class="eyebrow">${label}</div><h1>${title}</h1><p>${description}</p></div>`; }
   let route='home', current=null, lessonTab='theory', filter='Все', query='', labTab='pointer', pointerValue=42, bits=42, stackStep=0, endian='little';
-  const views = [['home','home','Обзор'],['levels','scan','Сюжетные уровни'],['transcribe','code','Код с картинки'],['course','book','Мой курс'],['practice','code','Практика'],['lab','flask','Лаборатория'],['book','scan','Карта книги'],['progress','chart','Мой прогресс'],['errors','spark','Ошибки'],['notes','note','Заметки']];
+  const views = [['home','home','Обзор'],['levels','scan','Сюжетные уровни'],['transcribe','code','Код с картинки'],['course','book','Мой курс'],['practice','code','Практика'],['lab','flask','Лаборатория'],['book','scan','Карта книги'],['progress','chart','Мой прогресс'],['errors','spark','Ошибки'],['notes','note','Заметки'],['settings','spark','Настройки']];
   function renderNav() {
     $('#nav').innerHTML = views.map(([id,ico,name])=>`<a class="nav-item ${route===id || (id==='course'&&route==='lesson') || (id==='levels'&&route==='level')?'active':''}" href="#${id}" ${route===id?'aria-current="page"':''}>${icon(ico)}<span>${name}</span>${id==='course'?'<small>40</small>':id==='levels'?'<small>18</small>':id==='errors'&&state.errors.length?'<small>'+state.errors.length+'</small>':''}</a>`).join('');
     $('#page-name').textContent = route==='level'?'Дело '+(Number(location.hash.split('/')[1]?.slice(1))||1):route==='lesson'?'Урок '+current.number:(views.find(v=>v[0]===route)?.[2]||'Обзор');
@@ -180,14 +180,18 @@
     const ids=lessons.filter(l=>Object.hasOwn(state.notes,l.id));
     return `${intro('06 / СОБЕРИ СВОИ ОТКРЫТИЯ','Самое полезное — своими словами.','Запиши, как ты понял идею. Вернись к ней после следующего эксперимента.')}<div class="toolbar"><select id="new-note-lesson" class="field" aria-label="Урок для новой заметки">${lessons.map(l=>`<option value="${l.id}">${l.number}. ${esc(l.title)}</option>`).join('')}</select><button class="button primary" data-new-note>Добавить заметку</button></div><div class="notes-grid">${ids.length?ids.map(l=>`<section class="panel note-card"><div class="section-head"><h3>${l.number}. ${esc(l.title)}</h3><a class="text-link" href="#lesson/${l.id}">↗</a></div><textarea class="field note-area" data-note="${l.id}" aria-label="Заметка: ${esc(l.title)}">${esc(state.notes[l.id])}</textarea><div class="save-status">Сохраняется в этом браузере</div></section>`).join(''):'<div class="empty">Пока здесь чистый лист. Добавь свою первую заметку.</div>'}</div><div class="section-head" style="margin-top:35px"><h2>Закладки</h2></div>${state.bookmarks.length?`<div class="course-grid">${state.bookmarks.map(id=>{const l=byId[id];return `<a class="journey" href="#lesson/${id}"><span class="module-icon">${icon('bookmark')}</span><div><h3>${esc(l.title)}</h3><p>Урок ${l.number} · ${modules[l.module].title}</p></div></a>`;}).join('')}</div>`:'<div class="empty">Нажми на значок закладки рядом с названием урока.</div>'}`;
   }
+  function voiceSettings() {
+    const enabled=window.Mentors.voiceEnabled();
+    return `${intro('НАСТРОЙКИ','Настройки','Управляй озвучкой наставников.')}<div class="voice-settings"><div class="eyebrow">ОЗВУЧКА</div><h2>Голос наставника</h2><label class="voice-switch"><span><strong>Озвучивать объяснения и задания</strong><small>Наставник читает текст автоматически, когда открывается урок или подсказка.</small></span><input id="voice-enabled" type="checkbox" role="switch" ${enabled?'checked':''}><span class="switch-track" aria-hidden="true"></span></label><p class="small muted">Голоса зависят от настроек устройства. На некоторых устройствах может потребоваться установить русский голос.</p><p id="voice-settings-status" class="small" role="status"></p></div>`;
+  }
   function render() {
     renderNav();
-    $('#content').innerHTML = ({home,course,lesson,practice:editorPage,lab,book,progress,errors:errorsPage,notes,levels:campaign.overview,level:()=>campaign.level(location.hash.split('/')[1]),transcribe:()=>campaign.transcribe(location.hash.split('/')[1])}[route]||home)();
+    $('#content').innerHTML = ({home,course,lesson,practice:editorPage,lab,book,progress,errors:errorsPage,notes,settings:voiceSettings,levels:campaign.overview,level:()=>campaign.level(location.hash.split('/')[1]),transcribe:()=>campaign.transcribe(location.hash.split('/')[1])}[route]||home)();
   }
   function navigate() {
     const [r,id]=location.hash.slice(1).split('/');
     campaign.stop();
-    route=['levels','level','transcribe','home','course','lesson','practice','lab','book','progress','errors','notes'].includes(r)?r:'home';
+    route=['levels','level','transcribe','home','course','lesson','practice','lab','book','progress','errors','notes','settings'].includes(r)?r:'home';
 
     current=byId[id]||byId[state.last];
     if(route==='lesson') { state.last=current.id; save(); lessonTab='theory'; }
@@ -271,6 +275,7 @@
     if(el.id==='pointer-range') {pointerValue=Number(el.value);$('#pointer-number').textContent=pointerValue;$('#memory-value').textContent=pointerValue;$('#pointer-code').innerHTML=pointerCode();}
   });
   $('#content').addEventListener('change',async e=>{
+    if(e.target.id==='voice-enabled') { window.Mentors.setVoiceEnabled(e.target.checked); const s=$('#voice-settings-status'); if(s)s.textContent=e.target.checked?'Озвучка включена. Если голос недоступен, добавь русский голос в настройках устройства.':'Озвучка выключена.'; }
     if(e.target.id==='editor-lesson') location.hash='practice/'+e.target.value;
     if(e.target.id==='import-file') {
       const file=e.target.files[0];if(!file)return;
