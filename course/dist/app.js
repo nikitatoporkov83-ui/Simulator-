@@ -82,6 +82,15 @@
     catch (_) { toast('Копирование недоступно. Выдели код или скачай файл.'); }
   }
   const cppGlossary = {
+    'std::array': 'Массив фиксированного размера: количество элементов задаётся заранее.',
+    'std::vector': 'Динамический массив, который может изменять количество элементов.',
+    'std::string': 'Строка текста, которая хранит символы и управляет своей памятью.',
+    'std::map': 'Контейнер, который хранит пары ключ — значение.',
+    'std::unique_ptr': 'Указатель, который единолично владеет объектом и освобождает его автоматически.',
+    'std::make_unique': 'Создаёт объект и возвращает управляющий им std::unique_ptr.',
+    'std::sort': 'Сортирует элементы указанного диапазона.',
+    'std::find': 'Ищет значение в указанном диапазоне.',
+    'std::count_if': 'Считает элементы диапазона, которые удовлетворяют условию.',
     '#include': 'Подключает заголовочный файл с объявлениями, которые понадобятся программе. Например, <iostream> нужен для ввода и вывода.',
     'int': 'Тип целого числа. Например, int age = 12; создаёт переменную age со значением 12.',
     'if': 'Проверяет условие и выполняет код в фигурных скобках, если условие истинно. Например: if (age > 10) { ... }',
@@ -161,30 +170,61 @@
     }
     return cppGlossary[word];
   }
-  // Первое появление понятия определяется по порядку уроков, а не по прогрессу пользователя.
-  const conceptNames=Object.keys(cppGlossary);
-  function mentioned(text,term) {
-    const escaped=term.replace(/[^A-Za-z0-9_]/g,'\\$&');
-    return new RegExp('(^|[^A-Za-z0-9_])'+escaped+'(?![A-Za-z0-9_])').test(text);
-  }
-  const conceptFirstLesson=Object.create(null);
-  for(const lesson of lessons.slice().sort((a,b)=>a.number-b.number)) {
-    const code=lesson.code.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g,' ');
-    const content=lesson.theory.join(' ')+' '+code;
-    for(const term of conceptNames) if(conceptFirstLesson[term]===undefined && mentioned(content,term)) conceptFirstLesson[term]=lesson.number;
-  }
-  function newConcepts(lesson) {
-    return conceptNames.filter(term=>conceptFirstLesson[term]===lesson.number || mentioned(lesson.title,term));
-  }
+  // Ключевые темы для каждого урока: отдельно объяснение и пример кода.
+  const lessonTopics = [
+    null,
+    [['программа','программы','main'], ['main']],
+    [['переменная','переменные','типы','int','double','bool'], ['int','double','bool']],
+    [['вывод','вывода','std::cout'], ['std::cout']],
+    [['ввод','ввода','std::cin'], ['std::cin']],
+    [['const','область видимости'], ['const']],
+    [['if','else','условие','условия','сравнения'], ['if','else']],
+    [['for'], ['for']],
+    [['while'], ['while']],
+    [['функция','функции','параметры','square'], ['square']],
+    [['рекурсия','рекурсии','factorial'], ['factorial']],
+    [['массив','массива','std::array'], ['std::array']],
+    [['строка','строки','std::string'], ['std::string']],
+    [['std::vector','vector','массив'], ['std::vector']],
+    [['struct','структура','структуры'], ['struct']],
+    [['граница','границы','границу','границ'], ['index','size']],
+    [['указатель','указателя','адрес','разыменование'], ['pointer','&','*']],
+    [['ссылка','ссылки','ссылку'], ['&']],
+    [['время жизни','nullptr'], ['nullptr']],
+    [['RAII','ресурс','ресурса'], ['Guard']],
+    [['std::unique_ptr','unique_ptr','владение','владения'], ['std::make_unique','std::unique_ptr']],
+    [['класс','класса','class','методы'], ['class','Counter']],
+    [['конструктор','конструктора','инициализация'], ['Lesson']],
+    [['инкапсуляция','инвариант'], ['Progress']],
+    [['виртуальная','виртуальной','virtual','override'], ['virtual','override']],
+    [['шаблон','шаблона','шаблонов','template','typename'], ['template','typename']],
+    [['итератор','итератора','итераторы','begin','end'], ['begin','end']],
+    [['алгоритмы','алгоритм','std::sort','std::find'], ['std::sort','std::find']],
+    [['лямбда','захват','захвата'], ['limit']],
+    [['std::map','map','ключ','ключа','значение'], ['std::map']],
+    [['исключение','исключения','throw','catch','try'], ['try','catch','throw']],
+    [['биты','бит','маска','маски'], ['flags','mask','&']],
+    [['байты','байтов','байта','байтовый порядок'], ['bytes']],
+    [['плавающей точкой','вещественные','double'], ['double']],
+    [['стек вызовов','стека вызовов','ABI'], ['inner','outer']],
+    [['ассемблер','ассемблера','инструкция','инструкции'], ['increment']],
+    [['отладка','отладчик','отладчика'], ['sum']],
+    [['оптимизация','оптимизации','оптимизатор','компилятор'], ['sum']],
+    [['заголовок','заголовка','сигнатура','сигнатуры'], ['bytes']],
+    [['XOR','исключающее ИЛИ'], ['^']],
+    [['анализ','сессий','длительности'], ['minutes']]
+  ];
+  const topicText=lesson=>lessonTopics[lesson.number]?.[0]||[];
+  const topicCode=lesson=>lessonTopics[lesson.number]?.[1]||[];
   function syntax(text, interactive=false, concepts=[]) {
-    const re = /(\/\/[^\n]*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|#include\b|\bstd::(?:cout|cin|endl)\b|\b(?:main|auto|int|double|float|char|bool|void|return|if|else|for|while|break|continue|const|constexpr|class|struct|public|private|virtual|override|template|typename|using|namespace|try|catch|throw|nullptr|true|false|unsigned|static_cast|sizeof|new|delete|explicit)\b|\b(?:0x[\da-fA-F]+|\d+(?:\.\d+)?)\b)/g;
+    const re = /(\/\/[^\n]*|\/\*.*?\*\/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|#include\b|\bstd::[A-Za-z_]\w*\b|\b(?:0x[\da-fA-F]+|\d+(?:\.\d+)?)\b|\b[A-Za-z_]\w*\b|&&|\|\||<<|>>|==|!=|<=|>=|[&*^])/g;
     let result='', at=0;
     for (const m of text.matchAll(re)) {
       result += esc(text.slice(at,m.index));
-      const t=m[0], cls=t.startsWith('//')?'comment':/^["']/.test(t)?'string':/^\d/.test(t)?'number':'keyword';
+      const t=m[0], cls=t.startsWith('//')||t.startsWith('/*')?'comment':/^["']/.test(t)?'string':/^\d/.test(t)?'number':Object.hasOwn(cppGlossary,t)?'keyword':'name';
       result += interactive && Object.hasOwn(cppGlossary,t)
-        ? `<button type="button" class="syntax-${cls} cpp-word ${concepts.includes(t)?'new-concept':''}" data-cpp-word="${esc(t)}" data-cpp-line="${esc(text.trim())}" data-cpp-tail="${esc(text.slice(m.index).trim())}" aria-label="Что означает ${esc(t)}?${concepts.includes(t)?' Новое понятие.':''}">${esc(t)}</button>`
-        : `<span class="syntax-${cls} ${concepts.includes(t)?'new-concept':''}">${esc(t)}</span>`;
+        ? `<button type="button" class="syntax-${cls} cpp-word ${concepts.includes(t)&&cls!=='comment'&&cls!=='string'?'new-concept':''}" data-cpp-word="${esc(t)}" data-cpp-line="${esc(text.trim())}" data-cpp-tail="${esc(text.slice(m.index).trim())}" aria-label="Что означает ${esc(t)}?${concepts.includes(t)?' Главное понятие урока.':''}">${esc(t)}</button>`
+        : `<span class="syntax-${cls} ${concepts.includes(t)&&cls!=='comment'&&cls!=='string'?'new-concept':''}">${esc(t)}</span>`;
       at=m.index+t.length;
     }
     return result + esc(text.slice(at));
@@ -229,9 +269,9 @@
     return `<div class="lesson-layout"><section class="lesson-main"><a class="text-link" href="#course">← К курсу</a><h1>${esc(l.title)}</h1><div class="lesson-meta"><span>Урок ${l.number} / 40</span><span>·</span><span>${l.minutes} минут</span><span class="tag" id="lesson-status">${done(l)?'Пройден':'В процессе'}</span><button class="icon-btn ${state.bookmarks.includes(l.id)?'active':''}" data-bookmark="${l.id}" aria-label="${state.bookmarks.includes(l.id)?'Убрать закладку':'Добавить закладку'}">${icon('bookmark')}</button></div><div class="tabs" role="tablist" aria-label="Разделы урока">${[['theory','Разобраться'],['example','Пример C++'],['check','Проверить себя']].map(([id,label])=>`<button role="tab" aria-selected="${id===lessonTab}" class="${id===lessonTab?'active':''}" data-tab="${id}">${label}</button>`).join('')}</div><div id="lesson-body">${lessonBody(l)}</div><div class="lesson-bottom">${l.number>1?`<a href="#lesson/l${String(l.number-1).padStart(2,'0')}" class="text-link">← Предыдущий</a>`:'<span></span>'}<a class="button" href="${l.number<40?'#lesson/l'+String(l.number+1).padStart(2,'0'):'#progress'}">${l.number<40?'Следующий урок':'Мой прогресс'} ${icon('arrow')}</a></div></section><aside class="lesson-aside"><div class="aside-box"><p class="eyebrow">МОДУЛЬ ${m.id+1}</p><h3>${m.title}</h3>${members(l.module).map(x=>`<a class="aside-link ${x.id===l.id?'active':''}" href="#lesson/${x.id}"><small>${done(x)?'✓':String(x.number).padStart(2,'0')}</small><span>${esc(x.title)}</span></a>`).join('')}</div><div class="aside-box"><h3>Загляни в книгу</h3><p>${esc(l.ref)}</p><a class="text-link" href="${bookLink(l.page)}" target="_blank" rel="noopener">Страница ${l.page} ↗</a><p class="small" style="margin:12px 0 0">Печатная нумерация. В PDF это страница ${l.page+20}.</p></div><div class="aside-box"><h3>Твоя заметка</h3><textarea class="field note-area" data-note="${l.id}" aria-label="Заметка к уроку" placeholder="Что стало понятнее?">${esc(state.notes[l.id]||'')}</textarea><div class="save-status">Сохраняется в этом браузере</div></div></aside></div>`;
   }
   function lessonBody(l) {
-    if (lessonTab==='theory') return `<div class="prose">${say(mentorForLesson(l),l.theory.join('\n\n'),'neutral','Объяснение',true,newConcepts(l))}</div><div class="callout">Читай исходник как эксперимент: что программа получает, какие данные меняет и что выводит?</div><button class="button primary" data-tab="example">Перейти к примеру ${icon('arrow')}</button>`;
-    if (lessonTab==='example') return `<p>${esc(l.description)} Сначала попробуй предсказать вывод.</p><p class="cpp-word-intro">Нажми на подчёркнутое слово в коде, чтобы узнать, что оно означает. <span class="concept-key">Красным отмечены новые понятия урока.</span></p>${codeBlock(l.code,`<button class="icon-btn" data-copy="example" aria-label="Скопировать пример">${icon('copy')}</button><button class="icon-btn" data-download="example" aria-label="Скачать пример">${icon('download')}</button>`,true,newConcepts(l))}${l.stdin?`<p class="small">Ввод для этого примера: <code>${esc(l.stdin.trimEnd())}</code></p>`:''}<div class="button-row"><button class="button primary" data-show-output>Показать вывод</button><a class="button ghost" href="#practice/${l.id}">Изменить в редакторе</a></div><div id="example-output" class="code-output" hidden><small>ПРОВЕРЕННЫЙ ВЫВОД ПРИМЕРА</small><pre>${esc(l.output)}</pre></div><p class="footer-note">Вывод заранее проверен компилятором. Эта кнопка не запускает произвольный C++ в браузере.</p><button class="button" data-tab="check">Проверить понимание ${icon('arrow')}</button>`;
-    return `<p>Два шага: ответь на вопрос, затем напиши программу самостоятельно. Урок засчитывается после обоих.</p><section class="quiz-box"><div class="eyebrow">01 / ПОНИМАНИЕ</div><h3>${esc(l.quiz.question)}</h3><div class="quiz-options">${l.quiz.options.map((o,i)=>`<button class="quiz-option ${state.quiz[l.id]&&i===l.quiz.answer?'correct':''}" data-quiz="${i}"><small>${String.fromCharCode(65+i)}</small><span>${esc(o)}</span></button>`).join('')}</div><div id="quiz-feedback" class="feedback correct" ${state.quiz[l.id]?'':'hidden'}>${state.quiz[l.id]?'✓ Уже пройдено. '+esc(l.quiz.explanation):''}</div></section><section class="practice-box"><div class="eyebrow">02 / ПРАКТИКА</div>${say(mentorForLesson(l),`Напиши полную программу для задания «${l.title}». Если забудешь, открой пример — он не вставит код в редактор.`,'neutral','Задание',true)}<form id="answer-form"><div class="code-panel practice-terminal"><div class="code-toolbar practice-toolbar"><span class="terminal-dots" aria-hidden="true"><i></i><i></i><i></i></span><span>main.cpp</span></div><textarea id="practice-code" class="editor" aria-label="Напиши программу C++" placeholder="Напиши программу здесь…" spellcheck="false">${esc(state.practiceDrafts[l.id]||'')}</textarea><div id="typing-suggestion" class="typing-suggestion" aria-live="polite" hidden></div></div><div class="button-row"><button class="button primary" type="submit">Проверить код</button><button class="button ghost" type="button" data-example-toggle aria-expanded="false">Посмотреть пример</button><button class="button ghost" type="button" data-hint>Подсказка</button></div></form><div id="practice-example" hidden><p class="small">Пример только для просмотра</p>${codeBlock(l.code,'',false,newConcepts(l))}</div><p class="hint" id="hint" hidden>${esc(l.hint)}</p><div id="answer-feedback" class="feedback correct" role="status" aria-live="polite" ${state.practice[l.id]?'':'hidden'}>${state.practice[l.id]?'✓ Задание уже выполнено. Можно повторить.':''}</div><div id="practice-output" class="code-output" hidden></div><a id="practice-next" class="button primary" href="${l.number<40?'#lesson/l'+String(l.number+1).padStart(2,'0'):'#progress'}" ${done(l)?'':'hidden'}>${l.number<40?'Следующий урок':'Мой прогресс'}</a><p class="small muted">Учебная проверка сравнивает программу с примером и допустимыми вариантами. Это не компиляция C++; другие правильные решения могут не совпасть.</p></section>`;
+    if (lessonTab==='theory') return `<div class="prose">${say(mentorForLesson(l),l.theory.join('\n\n'),'neutral','Объяснение',true,topicText(l))}</div><div class="callout">Читай исходник как эксперимент: что программа получает, какие данные меняет и что выводит?</div><button class="button primary" data-tab="example">Перейти к примеру ${icon('arrow')}</button>`;
+    if (lessonTab==='example') return `<p>${esc(l.description)} Сначала попробуй предсказать вывод.</p><p class="cpp-word-intro">Нажми на подчёркнутое слово в коде, чтобы узнать, что оно означает. <span class="concept-key">Красным отмечена главная тема урока.</span></p>${codeBlock(l.code,`<button class="icon-btn" data-copy="example" aria-label="Скопировать пример">${icon('copy')}</button><button class="icon-btn" data-download="example" aria-label="Скачать пример">${icon('download')}</button>`,true,topicCode(l))}${l.stdin?`<p class="small">Ввод для этого примера: <code>${esc(l.stdin.trimEnd())}</code></p>`:''}<div class="button-row"><button class="button primary" data-show-output>Показать вывод</button><a class="button ghost" href="#practice/${l.id}">Изменить в редакторе</a></div><div id="example-output" class="code-output" hidden><small>ПРОВЕРЕННЫЙ ВЫВОД ПРИМЕРА</small><pre>${esc(l.output)}</pre></div><p class="footer-note">Вывод заранее проверен компилятором. Эта кнопка не запускает произвольный C++ в браузере.</p><button class="button" data-tab="check">Проверить понимание ${icon('arrow')}</button>`;
+    return `<p>Два шага: ответь на вопрос, затем напиши программу самостоятельно. Урок засчитывается после обоих.</p><section class="quiz-box"><div class="eyebrow">01 / ПОНИМАНИЕ</div><h3>${esc(l.quiz.question)}</h3><div class="quiz-options">${l.quiz.options.map((o,i)=>`<button class="quiz-option ${state.quiz[l.id]&&i===l.quiz.answer?'correct':''}" data-quiz="${i}"><small>${String.fromCharCode(65+i)}</small><span>${esc(o)}</span></button>`).join('')}</div><div id="quiz-feedback" class="feedback correct" ${state.quiz[l.id]?'':'hidden'}>${state.quiz[l.id]?'✓ Уже пройдено. '+esc(l.quiz.explanation):''}</div></section><section class="practice-box"><div class="eyebrow">02 / ПРАКТИКА</div>${say(mentorForLesson(l),`Напиши полную программу для задания «${l.title}». Если забудешь, открой пример — он не вставит код в редактор.`,'neutral','Задание',true)}<form id="answer-form"><div class="code-panel practice-terminal"><div class="code-toolbar practice-toolbar"><span class="terminal-dots" aria-hidden="true"><i></i><i></i><i></i></span><span>main.cpp</span></div><textarea id="practice-code" class="editor" aria-label="Напиши программу C++" placeholder="Напиши программу здесь…" spellcheck="false">${esc(state.practiceDrafts[l.id]||'')}</textarea><div id="typing-suggestion" class="typing-suggestion" aria-live="polite" hidden></div></div><div class="button-row"><button class="button primary" type="submit">Проверить код</button><button class="button ghost" type="button" data-example-toggle aria-expanded="false">Посмотреть пример</button><button class="button ghost" type="button" data-hint>Подсказка</button></div></form><div id="practice-example" hidden><p class="small">Пример только для просмотра</p>${codeBlock(l.code,'',false,topicCode(l))}</div><p class="hint" id="hint" hidden>${esc(l.hint)}</p><div id="answer-feedback" class="feedback correct" role="status" aria-live="polite" ${state.practice[l.id]?'':'hidden'}>${state.practice[l.id]?'✓ Задание уже выполнено. Можно повторить.':''}</div><div id="practice-output" class="code-output" hidden></div><a id="practice-next" class="button primary" href="${l.number<40?'#lesson/l'+String(l.number+1).padStart(2,'0'):'#progress'}" ${done(l)?'':'hidden'}>${l.number<40?'Следующий урок':'Мой прогресс'}</a><p class="small muted">Учебная проверка сравнивает программу с примером и допустимыми вариантами. Это не компиляция C++; другие правильные решения могут не совпасть.</p></section>`;
 
 
   }

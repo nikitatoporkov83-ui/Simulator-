@@ -13,8 +13,9 @@
   }
   function highlightText(text,terms) {
     if(!terms?.length)return esc(text);
-    const escaped=terms.map(term=>term.replace(/[^A-Za-z0-9_]/g,'\\$&')).sort((a,b)=>b.length-a.length);
-    const re=new RegExp('(^|[^A-Za-z0-9_])('+escaped.join('|')+')(?![A-Za-z0-9_])','g');
+    const escapePattern=term=>Array.from(term,ch=>'.*+?^$[]{}()|\\'.includes(ch)?'\\'+ch:ch).join('');
+    const escaped=terms.map(escapePattern).sort((a,b)=>b.length-a.length);
+    const re=new RegExp('(^|[^\\p{L}\\p{N}_])('+escaped.join('|')+')(?![\\p{L}\\p{N}_])','giu');
     let result='',at=0,match;
     while((match=re.exec(text))) {
       const pos=match.index+match[1].length;
