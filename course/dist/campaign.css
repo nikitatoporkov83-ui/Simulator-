@@ -30,3 +30,14 @@
 .code-view .cpp-word:hover,.code-view .cpp-word:focus-visible{background:#493e61;outline:2px solid #c4a4e4;outline-offset:2px}
 .cpp-word-explanation{display:flex;align-items:start;justify-content:space-between;gap:16px;margin:14px 0 22px;padding:18px 20px;background:#25352d;border:1px solid #74805b;border-radius:12px}
 .cpp-word-explanation[hidden]{display:none}.cpp-word-explanation strong{color:#f6d64a;font:700 1rem var(--mono)}.cpp-word-explanation p{margin:8px 0 0;line-height:1.55;color:#e4ede5}.cpp-word-close{border:0;background:transparent;color:#e4ede5;font-size:1.4rem;line-height:1;cursor:pointer}
+
+/* Движение рта включается только пока браузер произносит реплику. */
+.portrait.steve{--talk:url('assets/steve-talk.webp')}
+.portrait.gabe{--talk:url('assets/gabe-talk.webp')}
+.portrait.ada{--talk:url('assets/ada-talk.webp')}
+.portrait.is-speaking::after{content:"";position:absolute;inset:0;background-image:var(--talk);background-size:100% 100%;background-repeat:no-repeat;pointer-events:none;animation:mentor-speaking .42s ease-in-out infinite}
+.portrait.steve.is-speaking::after{clip-path:inset(48% 28% 41% 49%)}
+.portrait.gabe.is-speaking::after{clip-path:inset(43% 31% 44% 45%)}
+.portrait.ada.is-speaking::after{clip-path:inset(45% 24% 43% 60%)}
+@keyframes mentor-speaking{0%,100%{opacity:0}42%,65%{opacity:1}}
+@media(prefers-reduced-motion:reduce){.portrait.is-speaking::after{animation:none}}

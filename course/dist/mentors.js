@@ -30,12 +30,19 @@
     const who=({steve:'steven',gabe:'gaben',ada:'ada'})[node.closest('[data-voice-who]')?.dataset.voiceWho];
     const phrase=node.textContent.trim(), key=location.hash+'|'+who+'|'+phrase;
     if(!who || !phrase || key===lastSpoken) return;
+    const container=node.closest('.mentor-dialogue') || node.closest('.briefing-stage');
+    const portrait=container?.querySelector('.portrait');
     try {
       window.MentorVoices.speak(who,phrase,{onState:state=>{
+        if (state==='speaking') portrait?.classList.add('is-speaking');
+        if (state==='done' || state==='error' || state==='stopped') portrait?.classList.remove('is-speaking');
         if(state==='error') console.warn('Не удалось воспроизвести голос наставника.');
       }});
       lastSpoken=key;
-    } catch(error) { console.warn('Озвучка наставника:',error.message); }
+    } catch(error) {
+      portrait?.classList.remove('is-speaking');
+      console.warn('Озвучка наставника:',error.message);
+    }
   }
   document.addEventListener('DOMContentLoaded',()=>{
     const content=document.getElementById('content');

@@ -18,6 +18,7 @@
   const engine = window.speechSynthesis;
   const supported = Boolean(engine && window.SpeechSynthesisUtterance);
   let activeUtterance = null;
+  let activeOnState = null;
 
   function russianVoices() {
     return supported
@@ -37,7 +38,10 @@
   function stop() {
     if (!activeUtterance) return;
     activeUtterance = null;
+    const onState = activeOnState;
+    activeOnState = null;
     engine.cancel();
+    if (onState) onState('stopped');
   }
 
   function speak(character, text, { voiceURI, onState = () => {} } = {}) {
@@ -61,6 +65,7 @@
     }
 
     stop();
+    activeOnState = onState;
     // Short utterances avoid engines cutting off long paragraphs.
     const parts = phrase.match(/.{1,150}(?:[.!?…](?=\s|$)|(?=\s|$))|.{1,150}/gu);
     const chunks = parts.map(part => part.trim()).filter(Boolean);
@@ -82,11 +87,13 @@
           return;
         }
         activeUtterance = null;
+        activeOnState = null;
         onState('done');
       };
       utterance.onerror = event => {
         if (activeUtterance !== utterance) return;
         activeUtterance = null;
+        activeOnState = null;
         onState('error', event.error);
       };
 
@@ -95,6 +102,7 @@
         engine.speak(utterance);
       } catch (error) {
         activeUtterance = null;
+        activeOnState = null;
         throw error;
       }
     }
