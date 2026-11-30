@@ -329,7 +329,7 @@
       <div class="games-content"><div class="games-tags"><span>5 уровней</span><span>Продвинутый</span><span>Язык C</span></div>
         <h2>Elden Stack</h2><p>Прыгай по платформам и помогай герою разбираться с указателями, памятью и структурами данных.</p>
         <p class="games-note">Подойдёт после знакомства с указателями. В игре задания на языке C; проверка ищет нужные элементы в коде и не запускает компилятор.</p>
-        <div class="button-row"><a class="button primary" href="games/elden-stack.html">Играть</a><a class="text-link" href="games/README-Elden-Stack.md" target="_blank" rel="noopener">Об игре и авторе</a></div>
+        <div class="button-row"><a class="button primary" href="games/elden-stack.html?v=20261130-ru-hints">Играть</a><a class="text-link" href="games/README-Elden-Stack.md" target="_blank" rel="noopener">Об игре и авторе</a></div>
         <p class="small muted">Управление: стрелки или A/D, прыжок — пробел, W или ↑. Прогресс хранится в этом браузере.</p>
       </div>
     </section>`;

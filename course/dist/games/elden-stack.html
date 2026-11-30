@@ -658,14 +658,14 @@
 
         <div class="code-area">
             <div class="challenge-info">
-                <div class="challenge-title">🎯 Challenge: Fix the Pointer Bug</div>
+                <div class="challenge-title">🎯 Задание: исправь ошибку с указателем</div>
                 <div class="challenge-description">
-                    The Tarnished warrior needs to allocate memory for their weapon! Fix the code below to properly:
-                    <br>• Allocate memory using malloc()
-                    <br>• Assign a value to the allocated memory
-                    <br>• Free the memory after use
+                    Герою нужна память для силы меча. Исправь код:
+                    <br>• Выдели память через malloc()
+                    <br>• Запиши значение через указатель
+                    <br>• Освободи память после использования
                     <br><br>
-                    <strong>Hint:</strong> Remember to dereference the pointer when assigning values!
+                    <strong>Подсказка:</strong> используй * перед именем указателя, чтобы записать значение.
                 </div>
             </div>
 
@@ -677,14 +677,14 @@ int main() {
     int *sword_power = /* ЗАДАНИЕ: выдели память для int */;
     
     if (sword_power == NULL) {
-        printf("Memory allocation failed!\n");
+        printf("Не удалось выделить память!\n");
         return 1;
     }
     
     // Задай силу меча
     /* ЗАДАНИЕ: присвой 100 через sword_power */
     
-    printf("Sword power: %d\n", *sword_power);
+    printf("Сила меча: %d\n", *sword_power);
     
     // Не забудь освободить память!
     /* ЗАДАНИЕ: освободи память */
@@ -1046,14 +1046,14 @@ int main() {
     int *sword_power = /* ЗАДАНИЕ: выдели память для int */;
     
     if (sword_power == NULL) {
-        printf("Memory allocation failed!\\n");
+        printf("Не удалось выделить память!\\n");
         return 1;
     }
     
     // Задай силу меча
     /* ЗАДАНИЕ: присвой 100 через sword_power */
     
-    printf("Sword power: %d\\n", *sword_power);
+    printf("Сила меча: %d\\n", *sword_power);
     
     // Не забудь освободить память!
     /* ЗАДАНИЕ: освободи память */
@@ -1066,9 +1066,9 @@ int main() {
                                code.includes('free(sword_power)');
                     },
                     hints: [
-                        'Выделение памяти: malloc(sizeof(тип))',
-                        'Присваивание через указатель: *pointer = значение;',
-                        'Освобождение памяти: free(pointer);'
+                        'Выдели память для целого числа: malloc(sizeof(int)).',
+                        'Запиши силу меча через указатель: *sword_power = 100;',
+                        'Когда память больше не нужна, освободи её: free(sword_power);'
                     ],
                     xpReward: 50
                 };
@@ -1097,7 +1097,7 @@ int main() {
     
     /* ЗАДАНИЕ: присвой 84 через heap_var */
     
-    printf("Stack: %d, Heap: %d\\n", stack_var, *heap_var);
+    printf("Стек: %d, куча: %d\\n", stack_var, *heap_var);
     
     /* ЗАДАНИЕ: освободи память кучи */
     // stack_var освобождается автоматически
@@ -1111,9 +1111,9 @@ int main() {
                                code.includes('free(heap_var)');
                     },
                     hints: [
-                        'Стек: int var = значение;',
-                        'Куча: int *var = malloc(sizeof(int));',
-                        'Не забудь освободить память с помощью free!'
+                        'Создай переменную в стеке и задай ей значение: int stack_var = 42;',
+                        'Выдели память в куче: int *heap_var = malloc(sizeof(int));',
+                        'Запиши 84 через указатель: *heap_var = 84; Затем освободи память: free(heap_var);'
                     ],
                     xpReward: 75
                 };
@@ -1132,7 +1132,7 @@ int main() {
 
 int main() {
     char buffer[10];
-    char *source = "This is way too long!";
+    char *source = "123456789012345"; // Длинная строка для проверки буфера
     
     // Небезопасно: strcpy(buffer, source);
     
@@ -1142,7 +1142,7 @@ int main() {
     // ЗАДАНИЕ: добавь завершающий нулевой символ
     /* buffer[???] = '\\0'; */
     
-    printf("Safe buffer: %s\\n", buffer);
+    printf("Содержимое буфера: %s\\n", buffer);
     
     return 0;
 }`,
@@ -1151,9 +1151,9 @@ int main() {
                                (code.includes('buffer[9] = \'\\0\'') || code.includes('buffer[9]=\'\\0\''));
                     },
                     hints: [
-                        'strncpy(dest, src, max_size);',
+                        'Скопируй не более 9 байтов в буфер: strncpy(buffer, source, 9);',
                         'Оставь место для завершающего нулевого символа.',
-                        'buffer[size-1] = \'\\0\';'
+                        'Заверши строку нулевым символом: buffer[9] = \'\\0\';'
                     ],
                     xpReward: 100
                 };
@@ -1185,7 +1185,7 @@ int main() {
     /* head->data = ???;
        head->next = ???; */
     
-    printf("Node data: %d\\n", head->data);
+    printf("Значение узла: %d\\n", head->data);
     
     free(head);
     return 0;
@@ -1199,9 +1199,9 @@ int main() {
                                code.includes('head->next = NULL');
                     },
                     hints: [
-                        'struct Node { int data; struct Node *next; };',
-                        'Выдели память: malloc(sizeof(struct Node));',
-                        'Для одного узла: head->next = NULL.'
+                        'Объяви узел с числом data и указателем next: struct Node { int data; struct Node *next; };',
+                        'Выдели память для узла: struct Node *head = malloc(sizeof(struct Node));',
+                        'Задай число, например head->data = 42; и заверши список: head->next = NULL;'
                     ],
                     xpReward: 125
                 };
@@ -1232,7 +1232,7 @@ int main() {
     arr2[0] = 200;
     arr3[0] = 300;
     
-    printf("Values: %d, %d, %d\\n", 
+    printf("Значения: %d, %d, %d\\n", 
            arr1[0], arr2[0], arr3[0]);
     
     // ЗАДАНИЕ: освободи все три массива!
@@ -1248,8 +1248,8 @@ int main() {
                     },
                     hints: [
                         'Проверь, что выделенную память освободили на всех путях.',
-                        'free(arr1); free(arr2); free(arr3);',
-                        'Проверь также путь обработки ошибки!'
+                        'Освободи каждый массив: free(arr1); free(arr2); free(arr3);',
+                        'Перед return при ошибке тоже освободи arr1, arr2 и arr3: free безопасно принимает NULL.'
                     ],
                     xpReward: 200
                 };
@@ -2019,9 +2019,9 @@ ${errors.map(e => '• ' + e).join('<br>')}`;
             } catch (error) {
                 // Fallback
                 const fallbackHints = [
-                    'Выделение памяти: malloc(sizeof(тип))',
-                    'Присваивание через указатель: *pointer = значение;',
-                    'Освобождение памяти: free(pointer);'
+                    'Выдели память для целого числа: malloc(sizeof(int)).',
+                    'Запиши силу меча через указатель: *sword_power = 100;',
+                    'Когда память больше не нужна, освободи её: free(sword_power);'
                 ];
                 hintCount++;
                 
