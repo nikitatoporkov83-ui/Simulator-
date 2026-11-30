@@ -41,3 +41,12 @@
 .portrait.ada.is-speaking::after{clip-path:inset(45% 24% 43% 60%)}
 @keyframes mentor-speaking{0%,100%{opacity:0}42%,65%{opacity:1}}
 @media(prefers-reduced-motion:reduce){.portrait.is-speaking::after{animation:none}}
+
+/* Подсказка видна рядом с выбранным словом даже в длинном примере. */
+.cpp-word-explanation{position:fixed;z-index:1000;width:min(390px,calc(100vw - 24px));max-height:min(50vh,320px);overflow:auto;margin:0;box-shadow:0 12px 30px #000a}
+.voice-help,.voice-playback-status{font-size:.85rem;color:#d1dad5;margin:10px 0 0}
+.voice-help a{color:#ffe16a;text-decoration:underline}
+
+.cpp-word-label{display:block;font-size:.7rem;font-weight:700;letter-spacing:.08em;color:#aebdb5;margin-bottom:6px}
+.cpp-word-example{white-space:pre-wrap;font:.9rem/1.55 var(--mono);color:#bfe5d1;background:#111d1a;border-radius:8px;padding:10px 12px;margin:12px 0 0}
+.cpp-word-example[hidden]{display:none}

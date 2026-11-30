@@ -51,7 +51,8 @@
     if (!phrase) throw new Error('Напиши, что должен сказать персонаж.');
 
     const profile = profiles[character];
-    const voices = voicesFor(character);
+    const preferred = voicesFor(character);
+    const voices = preferred.length ? preferred : russianVoices();
     const firstVoice = voices.find(item => item.default) ?? voices[0];
     const alternate = character === 'gaben' && firstVoice
       ? voices.find(item => item.voiceURI !== firstVoice.voiceURI && item.name !== firstVoice.name)
@@ -59,10 +60,8 @@
     const voice = voices.find(item => item.voiceURI === voiceURI)
       ?? alternate
       ?? firstVoice;
-    if (!voice) {
-      const kind = profile.gender === 'female' ? 'женский' : 'мужской';
-      throw new Error(`Для персонажа «${profile.name}» не найден ${kind} русский голос. Проверь голоса синтеза речи в настройках устройства.`);
-    }
+    // Если список голосов ещё не загружен или названия не распознаны,
+    // используем системный голос с русским языком вместо отказа от речи.
 
     stop();
     activeOnState = onState;
@@ -75,7 +74,7 @@
       utterance.lang = 'ru-RU';
       utterance.rate = profile.rate;
       utterance.pitch = profile.pitch;
-      utterance.voice = voice;
+      if (voice) utterance.voice = voice;
 
       utterance.onstart = () => {
         if (activeUtterance === utterance && index === 0) onState('speaking');

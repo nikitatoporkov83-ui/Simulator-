@@ -13,11 +13,11 @@
   }
   function say(who,text,mood='neutral',label='',compact=false) {
     if(!people[who])who='ada';
-    return `<div class="mentor-dialogue ${mood} ${compact?'compact':''}" data-voice-who="${who}">${portrait(who,mood)}<div class="speech"><div class="speech-head"><strong>${people[who].name}</strong><span>${esc(label||people[who].role)}</span></div><p class="mentor-spoken-text">${esc(text)}</p></div></div>`;
+    return `<div class="mentor-dialogue ${mood} ${compact?'compact':''}" data-voice-who="${who}">${portrait(who,mood)}<div class="speech"><div class="speech-head"><strong>${people[who].name}</strong><span>${esc(label||people[who].role)}</span></div><p class="mentor-spoken-text">${esc(text)}</p><p class="voice-playback-status" role="status" hidden></p>${voiceEnabled()?'':'<p class="voice-help">Озвучка выключена. <a href="#settings">Включить в настройках</a></p>'}</div></div>`;
   }
   const voiceKey='simulator-voice-enabled';
-  let enabled=false, lastSpoken='';
-  try { enabled=localStorage.getItem(voiceKey)==='true'; } catch {}
+  let enabled=true, lastSpoken='';
+  try { enabled=localStorage.getItem(voiceKey)!=='false'; } catch {}
   function voiceEnabled(){ return enabled; }
   function setVoiceEnabled(on) {
     enabled=!!on;
@@ -32,18 +32,27 @@
     if(!who || !phrase || key===lastSpoken) return;
     const container=node.closest('.mentor-dialogue') || node.closest('.briefing-stage');
     const portrait=container?.querySelector('.portrait');
+    const status=container?.querySelector('.voice-playback-status');
+    const report=message=>{if(status){status.textContent=message;status.hidden=!message;}};
     try {
       window.MentorVoices.speak(who,phrase,{onState:state=>{
-        if (state==='speaking') portrait?.classList.add('is-speaking');
+        if (state==='speaking') { portrait?.classList.add('is-speaking');report(''); }
         if (state==='done' || state==='error' || state==='stopped') portrait?.classList.remove('is-speaking');
-        if(state==='error') console.warn('Не удалось воспроизвести голос наставника.');
+        if(state==='error') report('Не удалось включить звук. Проверь настройки звука и наличие русского голоса на устройстве.');
       }});
       lastSpoken=key;
     } catch(error) {
       portrait?.classList.remove('is-speaking');
-      console.warn('Озвучка наставника:',error.message);
+      report('Не удалось включить звук. Проверь настройки звука и наличие русского голоса на устройстве.');
     }
   }
+  // Запуск в обработчике нажатия помогает браузерам с ограничением автозапуска.
+  document.addEventListener('click',e=>{
+    if(!e.target.closest('button[data-tab],button[data-r-tab],button[data-r-slide],button[data-r-scene]')) return;
+    const content=document.getElementById('content');
+    const node=content?.querySelector('.mentor-spoken-text');
+    if(node) speakNode(node);
+  });
   document.addEventListener('DOMContentLoaded',()=>{
     const content=document.getElementById('content');
     if(!content)return;

@@ -124,6 +124,34 @@
     'override': 'Помечает функцию, которая переопределяет виртуальную функцию базового класса.',
     'explicit': 'Ограничивает неявные преобразования, например через конструктор с одним аргументом.'
   };
+  const cppWordExamples = {
+    int: 'int age = 12;',
+    if: 'if (age > 10) {\n    std::cout << "Больше десяти";\n}',
+    'std::cout': 'std::cout << "Привет!";',
+    'std::cin': 'std::cin >> age;',
+    return: 'return 0;',
+    for: 'for (int i = 0; i < 3; ++i) {\n    std::cout << i;\n}',
+    while: 'while (age > 0) {\n    --age;\n}'
+  };
+  function explainCppWord(word,line,tail=line) {
+    if(word==='int') {
+      const main=/^int\s+main\s*\(/.test(tail);
+      if(main)return 'Здесь int означает, что функция main возвращает целое число. Например, return 0 сообщает об успешном завершении программы.';
+      const match=tail.match(/^int\s+([a-zA-Z_]\w*)/);
+      if(match)return 'Здесь int создаёт переменную '+match[1]+', в которой можно хранить целое число.';
+    }
+    if(word==='if'){
+      const input=tail.match(/!\s*\(\s*std::cin\s*>>\s*([a-zA-Z_]\w*)\s*\)\s*\|\|\s*\1\s*<\s*0/);
+      if(input)return 'Здесь if проверяет два варианта: не удалось прочитать '+input[1]+' или значение '+input[1]+' меньше нуля. Если хотя бы один из них верен, выполнится код внутри фигурных скобок.';
+      const comparison=tail.match(/^if\s*\(\s*([a-zA-Z_]\w*)\s*(>=|<=|==|!=|>|<)\s*(-?\d+)\s*\)/);
+      if(comparison){
+        const meanings={'>':'больше','<':'меньше','>=':'больше или равно','<=':'меньше или равно','==':'равно','!=':'не равно'};
+        return 'Здесь if проверяет, что '+comparison[1]+' '+meanings[comparison[2]]+' '+comparison[3]+'. Если условие верно, выполняется код внутри следующих фигурных скобок.';
+      }
+      return 'Здесь if проверяет условие в показанной строке. Если оно истинно, выполняется код внутри следующих фигурных скобок.';
+    }
+    return cppGlossary[word];
+  }
   function syntax(text, interactive=false) {
     const re = /(\/\/[^\n]*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|#include\b|\bstd::(?:cout|cin|endl)\b|\b(?:main|auto|int|double|float|char|bool|void|return|if|else|for|while|const|constexpr|class|struct|public|private|virtual|override|template|typename|using|namespace|try|catch|throw|nullptr|true|false|unsigned|static_cast|sizeof|new|delete|explicit)\b|\b(?:0x[\da-fA-F]+|\d+(?:\.\d+)?)\b)/g;
     let result='', at=0;
@@ -131,14 +159,14 @@
       result += esc(text.slice(at,m.index));
       const t=m[0], cls=t.startsWith('//')?'comment':/^["']/.test(t)?'string':/^\d/.test(t)?'number':'keyword';
       result += interactive && Object.hasOwn(cppGlossary,t)
-        ? `<button type="button" class="syntax-${cls} cpp-word" data-cpp-word="${esc(t)}" aria-label="Что означает ${esc(t)}?">${esc(t)}</button>`
+        ? `<button type="button" class="syntax-${cls} cpp-word" data-cpp-word="${esc(t)}" data-cpp-line="${esc(text.trim())}" data-cpp-tail="${esc(text.slice(m.index).trim())}" aria-label="Что означает ${esc(t)}?">${esc(t)}</button>`
         : `<span class="syntax-${cls}">${esc(t)}</span>`;
       at=m.index+t.length;
     }
     return result + esc(text.slice(at));
   }
   function codeBlock(code, controls='', interactive=false) {
-    return `<div class="code-panel"><div class="code-toolbar"><span>main.cpp <span class="muted">/ C++17</span></span><div>${controls}</div></div><pre class="code-view"><code>${code.trimEnd().split('\n').map((line,i)=>`<span class="code-line"><span class="line-no" aria-hidden="true">${i+1}</span>${syntax(line,interactive)}</span>`).join('')}</code></pre></div>${interactive?`<section id="cpp-word-explanation" class="cpp-word-explanation" aria-live="polite" hidden><div><strong id="cpp-word-title"></strong><p id="cpp-word-description"></p></div><button type="button" class="cpp-word-close" data-cpp-close aria-label="Закрыть объяснение">×</button></section>`:''}`;
+    return `<div class="code-panel"><div class="code-toolbar"><span>main.cpp <span class="muted">/ C++17</span></span><div>${controls}</div></div><pre class="code-view"><code>${code.trimEnd().split('\n').map((line,i)=>`<span class="code-line"><span class="line-no" aria-hidden="true">${i+1}</span>${syntax(line,interactive)}</span>`).join('')}</code></pre></div>${interactive?`<section id="cpp-word-explanation" class="cpp-word-explanation" aria-live="polite" hidden><div><small class="cpp-word-label">ЗНАЧЕНИЕ В C++</small><strong id="cpp-word-title"></strong><p id="cpp-word-description"></p><pre id="cpp-word-example" class="cpp-word-example" hidden></pre></div><button type="button" class="cpp-word-close" data-cpp-close aria-label="Закрыть объяснение">×</button></section>`:''}`;
   }
   function intro(label,title,description) { return `<div class="page-intro"><div class="eyebrow">${label}</div><h1>${title}</h1><p>${description}</p></div>`; }
   let route='home', current=null, lessonTab='theory', filter='Все', query='', labTab='pointer', pointerValue=42, bits=42, stackStep=0, endian='little';
@@ -374,7 +402,19 @@
     const el=e.target.closest('button');if(!el)return;
     if(el.dataset.cppWord && Object.hasOwn(cppGlossary,el.dataset.cppWord)) {
       const panel=$('#cpp-word-explanation');
-      if(panel){$('#cpp-word-title').textContent=el.dataset.cppWord;$('#cpp-word-description').textContent=cppGlossary[el.dataset.cppWord];panel.hidden=false;}
+      if(panel){
+        $('#cpp-word-title').textContent=el.dataset.cppWord;
+        const line=el.dataset.cppLine||'';
+        $('#cpp-word-description').textContent=explainCppWord(el.dataset.cppWord,line,el.dataset.cppTail||line);
+        const example=$('#cpp-word-example'), sample=line||cppWordExamples[el.dataset.cppWord];
+        example.hidden=!sample;example.textContent=sample||'';
+        panel.hidden=false;
+        const target=el.getBoundingClientRect(), box=panel.getBoundingClientRect(), gap=10;
+        const left=Math.max(12,Math.min(target.left,window.innerWidth-box.width-12));
+        const below=target.bottom+gap;
+        const top=below+box.height<=window.innerHeight-12 ? below : Math.max(12,target.top-box.height-gap);
+        panel.style.left=left+'px';panel.style.top=top+'px';
+      }
       return;
     }
     if(Object.hasOwn(el.dataset,'cppClose')) {const panel=$('#cpp-word-explanation');if(panel)panel.hidden=true;return;}
