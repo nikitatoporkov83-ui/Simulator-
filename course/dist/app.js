@@ -81,18 +81,64 @@
     try { await navigator.clipboard.writeText(text); toast('Код скопирован'); }
     catch (_) { toast('Копирование недоступно. Выдели код или скачай файл.'); }
   }
-  function syntax(text) {
-    const re = /(\/\/[^\n]*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\b(?:auto|int|double|float|char|bool|void|return|if|else|for|while|const|constexpr|class|struct|public|private|virtual|override|template|typename|using|namespace|try|catch|throw|nullptr|true|false|unsigned|static_cast|sizeof|new|delete|explicit)\b|\b(?:0x[\da-fA-F]+|\d+(?:\.\d+)?)\b)/g;
+  const cppGlossary = {
+    '#include': 'Подключает заголовочный файл с объявлениями, которые понадобятся программе. Например, <iostream> нужен для ввода и вывода.',
+    'int': 'Тип целого числа. Например, int age = 12; создаёт переменную age со значением 12.',
+    'if': 'Проверяет условие и выполняет код в фигурных скобках, если условие истинно. Например: if (age > 10) { ... }',
+    'else': 'Выполняет другую ветку, если условие перед if оказалось ложным.',
+    'return': 'Завершает функцию и может передать её результат обратно. В main return 0 обычно означает успешное завершение программы.',
+    'main': 'Главная функция: с неё начинается выполнение обычной программы C++.',
+    'std::cout': 'Поток вывода: с его помощью программа показывает текст и числа. Например: std::cout << "Привет";',
+    'std::cin': 'Поток ввода: с его помощью программа читает данные, введённые пользователем.',
+    'std::endl': 'Переводит вывод на новую строку и сбрасывает буфер вывода.',
+    'for': 'Цикл, который повторяет действия, пока выполняется условие. Часто используется, когда известен счётчик повторений.',
+    'while': 'Цикл: повторяет действия, пока его условие истинно.',
+    'const': 'Объявляет значение, которое нельзя изменить после создания.',
+    'bool': 'Логический тип с двумя значениями: true (истина) и false (ложь).',
+    'true': 'Логическое значение «истина».',
+    'false': 'Логическое значение «ложь».',
+    'double': 'Тип числа с дробной частью, например 3.14.',
+    'float': 'Тип числа с дробной частью, обычно менее точный, чем double.',
+    'char': 'Тип для хранения одного символа, например \'A\'.',
+    'void': 'Обозначает отсутствие возвращаемого значения у функции, например void hello().',
+    'auto': 'Просит компилятор вывести тип переменной по её начальному значению.',
+    'class': 'Объявляет класс — описание собственного типа данных и его поведения.',
+    'struct': 'Объявляет структуру — собственный тип, объединяющий данные и функции.',
+    'public': 'Раздел класса, члены которого доступны снаружи.',
+    'private': 'Раздел класса, доступ к членам которого извне ограничен.',
+    'namespace': 'Создаёт пространство имён, которое помогает различать одинаковые имена.',
+    'using': 'Помогает использовать имена или создавать псевдонимы типов.',
+    'static_cast': 'Явно преобразует значение в другой тип, например static_cast<double>(3).',
+    'sizeof': 'Возвращает размер типа или объекта в байтах.',
+    'nullptr': 'Специальное значение, обозначающее пустой указатель.',
+    'new': 'Создаёт объект в динамической памяти; в современном C++ часто используют более безопасные автоматические средства управления.',
+    'delete': 'Освобождает объект, созданный с помощью new.',
+    'constexpr': 'Обозначает объект или функцию, подходящие для вычисления во время компиляции при соблюдении нужных условий.',
+    'unsigned': 'Обозначает целочисленный тип без знака: он хранит неотрицательные значения.',
+    'template': 'Позволяет писать обобщённый код, который работает с разными типами.',
+    'typename': 'В шаблонах обозначает тип или параметр типа.',
+    'try': 'Начинает блок, в котором программа может перехватить исключение.',
+    'catch': 'Обрабатывает исключение, возникшее в связанном блоке try.',
+    'throw': 'Выбрасывает исключение, чтобы сообщить об ошибочной ситуации.',
+    'virtual': 'Позволяет переопределённой функции вызываться в зависимости от реального типа объекта.',
+    'override': 'Помечает функцию, которая переопределяет виртуальную функцию базового класса.',
+    'explicit': 'Ограничивает неявные преобразования, например через конструктор с одним аргументом.'
+  };
+  function syntax(text, interactive=false) {
+    const re = /(\/\/[^\n]*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|#include\b|\bstd::(?:cout|cin|endl)\b|\b(?:main|auto|int|double|float|char|bool|void|return|if|else|for|while|const|constexpr|class|struct|public|private|virtual|override|template|typename|using|namespace|try|catch|throw|nullptr|true|false|unsigned|static_cast|sizeof|new|delete|explicit)\b|\b(?:0x[\da-fA-F]+|\d+(?:\.\d+)?)\b)/g;
     let result='', at=0;
     for (const m of text.matchAll(re)) {
       result += esc(text.slice(at,m.index));
       const t=m[0], cls=t.startsWith('//')?'comment':/^["']/.test(t)?'string':/^\d/.test(t)?'number':'keyword';
-      result += `<span class="syntax-${cls}">${esc(t)}</span>`; at=m.index+t.length;
+      result += interactive && Object.hasOwn(cppGlossary,t)
+        ? `<button type="button" class="syntax-${cls} cpp-word" data-cpp-word="${esc(t)}" aria-label="Что означает ${esc(t)}?">${esc(t)}</button>`
+        : `<span class="syntax-${cls}">${esc(t)}</span>`;
+      at=m.index+t.length;
     }
     return result + esc(text.slice(at));
   }
-  function codeBlock(code, controls='') {
-    return `<div class="code-panel"><div class="code-toolbar"><span>main.cpp <span class="muted">/ C++17</span></span><div>${controls}</div></div><pre class="code-view"><code>${code.trimEnd().split('\n').map((line,i)=>`<span class="code-line"><span class="line-no" aria-hidden="true">${i+1}</span>${syntax(line)}</span>`).join('')}</code></pre></div>`;
+  function codeBlock(code, controls='', interactive=false) {
+    return `<div class="code-panel"><div class="code-toolbar"><span>main.cpp <span class="muted">/ C++17</span></span><div>${controls}</div></div><pre class="code-view"><code>${code.trimEnd().split('\n').map((line,i)=>`<span class="code-line"><span class="line-no" aria-hidden="true">${i+1}</span>${syntax(line,interactive)}</span>`).join('')}</code></pre></div>${interactive?`<section id="cpp-word-explanation" class="cpp-word-explanation" aria-live="polite" hidden><div><strong id="cpp-word-title"></strong><p id="cpp-word-description"></p></div><button type="button" class="cpp-word-close" data-cpp-close aria-label="Закрыть объяснение">×</button></section>`:''}`;
   }
   function intro(label,title,description) { return `<div class="page-intro"><div class="eyebrow">${label}</div><h1>${title}</h1><p>${description}</p></div>`; }
   let route='home', current=null, lessonTab='theory', filter='Все', query='', labTab='pointer', pointerValue=42, bits=42, stackStep=0, endian='little';
@@ -132,7 +178,7 @@
   }
   function lessonBody(l) {
     if (lessonTab==='theory') return `<div class="prose">${say(mentorForLesson(l),l.theory.join('\n\n'),'neutral','Объяснение',true)}</div><div class="callout">Читай исходник как эксперимент: что программа получает, какие данные меняет и что выводит?</div><button class="button primary" data-tab="example">Перейти к примеру ${icon('arrow')}</button>`;
-    if (lessonTab==='example') return `<p>${esc(l.description)} Сначала попробуй предсказать вывод.</p>${codeBlock(l.code,`<button class="icon-btn" data-copy="example" aria-label="Скопировать пример">${icon('copy')}</button><button class="icon-btn" data-download="example" aria-label="Скачать пример">${icon('download')}</button>`)}${l.stdin?`<p class="small">Ввод для этого примера: <code>${esc(l.stdin.trimEnd())}</code></p>`:''}<div class="button-row"><button class="button primary" data-show-output>Показать вывод</button><a class="button ghost" href="#practice/${l.id}">Изменить в редакторе</a></div><div id="example-output" class="code-output" hidden><small>ПРОВЕРЕННЫЙ ВЫВОД ПРИМЕРА</small><pre>${esc(l.output)}</pre></div><p class="footer-note">Вывод заранее проверен компилятором. Эта кнопка не запускает произвольный C++ в браузере.</p><button class="button" data-tab="check">Проверить понимание ${icon('arrow')}</button>`;
+    if (lessonTab==='example') return `<p>${esc(l.description)} Сначала попробуй предсказать вывод.</p><p class="cpp-word-intro">Нажми на подчёркнутое слово в коде, чтобы узнать, что оно означает.</p>${codeBlock(l.code,`<button class="icon-btn" data-copy="example" aria-label="Скопировать пример">${icon('copy')}</button><button class="icon-btn" data-download="example" aria-label="Скачать пример">${icon('download')}</button>`,true)}${l.stdin?`<p class="small">Ввод для этого примера: <code>${esc(l.stdin.trimEnd())}</code></p>`:''}<div class="button-row"><button class="button primary" data-show-output>Показать вывод</button><a class="button ghost" href="#practice/${l.id}">Изменить в редакторе</a></div><div id="example-output" class="code-output" hidden><small>ПРОВЕРЕННЫЙ ВЫВОД ПРИМЕРА</small><pre>${esc(l.output)}</pre></div><p class="footer-note">Вывод заранее проверен компилятором. Эта кнопка не запускает произвольный C++ в браузере.</p><button class="button" data-tab="check">Проверить понимание ${icon('arrow')}</button>`;
     return `<p>Два шага: ответь на вопрос, затем напиши программу самостоятельно. Урок засчитывается после обоих.</p><section class="quiz-box"><div class="eyebrow">01 / ПОНИМАНИЕ</div><h3>${esc(l.quiz.question)}</h3><div class="quiz-options">${l.quiz.options.map((o,i)=>`<button class="quiz-option ${state.quiz[l.id]&&i===l.quiz.answer?'correct':''}" data-quiz="${i}"><small>${String.fromCharCode(65+i)}</small><span>${esc(o)}</span></button>`).join('')}</div><div id="quiz-feedback" class="feedback correct" ${state.quiz[l.id]?'':'hidden'}>${state.quiz[l.id]?'✓ Уже пройдено. '+esc(l.quiz.explanation):''}</div></section><section class="practice-box"><div class="eyebrow">02 / ПРАКТИКА</div>${say(mentorForLesson(l),`Напиши полную программу для задания «${l.title}». Если забудешь, открой пример — он не вставит код в редактор.`,'neutral','Задание',true)}<form id="answer-form"><div class="code-panel practice-terminal"><div class="code-toolbar practice-toolbar"><span class="terminal-dots" aria-hidden="true"><i></i><i></i><i></i></span><span>main.cpp</span></div><textarea id="practice-code" class="editor" aria-label="Напиши программу C++" placeholder="Напиши программу здесь…" spellcheck="false">${esc(state.practiceDrafts[l.id]||'')}</textarea><div id="typing-suggestion" class="typing-suggestion" aria-live="polite" hidden></div></div><div class="button-row"><button class="button primary" type="submit">Проверить код</button><button class="button ghost" type="button" data-example-toggle aria-expanded="false">Посмотреть пример</button><button class="button ghost" type="button" data-hint>Подсказка</button></div></form><div id="practice-example" hidden><p class="small">Пример только для просмотра</p>${codeBlock(l.code)}</div><p class="hint" id="hint" hidden>${esc(l.hint)}</p><div id="answer-feedback" class="feedback correct" role="status" aria-live="polite" ${state.practice[l.id]?'':'hidden'}>${state.practice[l.id]?'✓ Задание уже выполнено. Можно повторить.':''}</div><div id="practice-output" class="code-output" hidden></div><a id="practice-next" class="button primary" href="${l.number<40?'#lesson/l'+String(l.number+1).padStart(2,'0'):'#progress'}" ${done(l)?'':'hidden'}>${l.number<40?'Следующий урок':'Мой прогресс'}</a><p class="small muted">Учебная проверка сравнивает программу с примером и допустимыми вариантами. Это не компиляция C++; другие правильные решения могут не совпасть.</p></section>`;
 
 
@@ -326,6 +372,13 @@
   });
   $('#content').addEventListener('click',e=>{
     const el=e.target.closest('button');if(!el)return;
+    if(el.dataset.cppWord && Object.hasOwn(cppGlossary,el.dataset.cppWord)) {
+      const panel=$('#cpp-word-explanation');
+      if(panel){$('#cpp-word-title').textContent=el.dataset.cppWord;$('#cpp-word-description').textContent=cppGlossary[el.dataset.cppWord];panel.hidden=false;}
+      return;
+    }
+    if(Object.hasOwn(el.dataset,'cppClose')) {const panel=$('#cpp-word-explanation');if(panel)panel.hidden=true;return;}
+
     if(el.dataset.filter) {filter=el.dataset.filter;render();}
     if(el.dataset.tab) {lessonTab=el.dataset.tab;render();}
     if(el.dataset.bookmark) {const id=el.dataset.bookmark;state.bookmarks=state.bookmarks.includes(id)?state.bookmarks.filter(x=>x!==id):[...state.bookmarks,id];save();el.classList.toggle('active',state.bookmarks.includes(id));el.setAttribute('aria-label',state.bookmarks.includes(id)?'Убрать закладку':'Добавить закладку');toast(state.bookmarks.includes(id)?'Урок в закладках':'Закладка убрана');}

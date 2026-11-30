@@ -23,3 +23,10 @@
 .cast{gap:12px}.cast-person{width:clamp(88px, 10vw, 160px);margin:0;transform:none}.cast-person .portrait{width:100%;transform:none}.cast-person span{bottom:0}
 .voice-settings{max-width:760px;background:#1a2527;border:1px solid #40534e;border-radius:16px;padding:28px}.voice-switch{display:flex;align-items:center;justify-content:space-between;gap:20px;cursor:pointer;margin:24px 0}.voice-switch strong,.voice-switch small{display:block}.voice-switch small{color:#b2c2bc;margin-top:8px}.voice-switch input{position:absolute;opacity:0}.switch-track{width:56px;height:32px;background:#58675e;border-radius:20px;position:relative;flex:none;transition:background .2s}.switch-track:after{content:"";position:absolute;top:4px;left:4px;width:24px;height:24px;background:white;border-radius:50%;transition:transform .2s}.voice-switch input:checked+.switch-track{background:#ffd13d}.voice-switch input:checked+.switch-track:after{transform:translateX(24px)}.voice-switch input:focus-visible+.switch-track{outline:3px solid white;outline-offset:3px}
 @media(prefers-reduced-motion:reduce){.portrait::before{animation:none!important}}
+
+/* Объяснения терминов в примере C++. */
+.cpp-word-intro{font-size:.95rem;color:#bdcbd0;margin:0 0 12px}
+.code-view .cpp-word{display:inline;font:inherit;line-height:inherit;letter-spacing:inherit;color:inherit;background:transparent;border:0;border-radius:2px;padding:0;margin:0;cursor:pointer;text-decoration-line:underline;text-decoration-style:dotted;text-underline-offset:4px;text-decoration-color:#bda3e3}
+.code-view .cpp-word:hover,.code-view .cpp-word:focus-visible{background:#493e61;outline:2px solid #c4a4e4;outline-offset:2px}
+.cpp-word-explanation{display:flex;align-items:start;justify-content:space-between;gap:16px;margin:14px 0 22px;padding:18px 20px;background:#25352d;border:1px solid #74805b;border-radius:12px}
+.cpp-word-explanation[hidden]{display:none}.cpp-word-explanation strong{color:#f6d64a;font:700 1rem var(--mono)}.cpp-word-explanation p{margin:8px 0 0;line-height:1.55;color:#e4ede5}.cpp-word-close{border:0;background:transparent;color:#e4ede5;font-size:1.4rem;line-height:1;cursor:pointer}
