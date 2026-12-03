@@ -342,6 +342,7 @@
   function navigate() {
     const [r,id]=location.hash.slice(1).split('/');
     campaign.stop();
+    if (lessonMap.open) lessonMap.close();
     route=['levels','level','transcribe','home','course','lesson','games','practice','lab','book','progress','errors','notes','settings'].includes(r)?r:'home';
 
     current=byId[id]||byId[state.last];
@@ -381,6 +382,28 @@
     if($('#lesson-status')) $('#lesson-status').textContent=done(current)?'Пройден':'В процессе';
     renderNav();
   }
+  function renderLessonMap() {
+    const count = completed();
+    $('#lesson-map-progress').textContent = 'Пройдено ' + count + ' из ' + lessons.length;
+    $('#lesson-map-grid').innerHTML = lessons.map(l => {
+      const isCurrent = route === 'lesson' && current.id === l.id;
+      const isDone = done(l);
+      const status = isCurrent ? 'текущий урок' + (isDone ? ', пройден' : '') : isDone ? 'пройден' : 'не пройден';
+      return `<a href="#lesson/${esc(l.id)}" class="lesson-map-item ${isDone ? 'is-complete' : ''} ${isCurrent ? 'is-current' : ''}" ${isCurrent ? 'aria-current="page"' : ''} aria-label="Урок ${l.number}: ${esc(l.title)}, ${status}" title="${esc(l.title)}"><span>${l.number}</span>${isDone ? '<span class="lesson-map-check" aria-hidden="true">✓</span>' : ''}</a>`;
+    }).join('');
+  }
+  const lessonMap = $('#lesson-map');
+  $('#lesson-map-open').addEventListener('click', () => {
+    renderLessonMap();
+    lessonMap.showModal();
+  });
+  $('#lesson-map-close').addEventListener('click', () => lessonMap.close());
+  $('#lesson-map-grid').addEventListener('click', e => {
+    if (e.target.closest('a')) lessonMap.close();
+  });
+  lessonMap.addEventListener('click', e => {
+    if (e.target === lessonMap) lessonMap.close();
+  });
   function search() {
     const q=$('#search-input').value.toLowerCase().trim();
     const entries=[...window.REVERSE_COURSE.levels.map(l=>({title:`Дело ${l.number}. ${l.title}`,description:l.goal,text:l.title+' '+l.goal+' '+l.task,href:'#level/'+l.id})),...lessons.map(l=>({title:`Урок ${l.number}. ${l.title}`,description:l.description,text:l.title+' '+l.description+' '+l.theory.join(' '),href:'#lesson/'+l.id}))];
