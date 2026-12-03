@@ -7,7 +7,7 @@
   const KEY = 'simulator-cpp-course-v2' + (new URLSearchParams(location.search).has('qa') ? '-qa' : '');
   const $ = s => document.querySelector(s);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  const initial = () => ({version:2,last:'l01',quiz:{},practice:{},answers:{},notes:{},bookmarks:[],drafts:{},practiceDrafts:{},errors:[],mentor:'ada',reverse:window.ReverseCampaign.fresh()});
+  const initial = () => ({version:2,last:'l01',quiz:{},practice:{},answers:{},notes:{},bookmarks:[],drafts:{},practiceDrafts:{},errors:[],pendingErrors:{},mentor:'ada',reverse:window.ReverseCampaign.fresh()});
 
   const icons = {
     home:'M3 10 12 3l9 7v10H3Z M9 20v-7h6v7',
@@ -31,6 +31,21 @@
   };
   const icon = name => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${icons[name] || icons.code}"/></svg>`;
   const done = l => !!(state.quiz[l.id] && state.practice[l.id]);
+  const pendingFor = l => state.pendingErrors[l.id] || {};
+  const needsReview = l => !!(pendingFor(l).quiz || pendingFor(l).practice);
+  const firstPending = () => lessons.find(needsReview);
+  function clearPending(l, kind) {
+    const p = state.pendingErrors[l.id];
+    if (!p) return;
+    delete p[kind];
+    if (!p.quiz && !p.practice) delete state.pendingErrors[l.id];
+  }
+  function reviewBanner(l) {
+    const p = pendingFor(l);
+    if (!p.quiz && !p.practice) return '';
+    const items = [p.quiz ? 'вопрос' : '', p.practice ? 'код' : ''].filter(Boolean).join(' и ');
+    return `<div class="review-notice" role="status"><strong>🔧 Работа над ошибками</strong><p>Повтори ${items} в этом уроке. Пока есть неисправленная ошибка, следующие уроки закрыты; предыдущие можно повторять.</p><button class="button" type="button" data-tab="check">Исправить ошибки</button></div>`;
+  }
   const members = id => lessons.filter(l => l.module === id);
   const completed = () => lessons.filter(done).length;
   const next = () => lessons.find(l => !done(l)) || lessons[0];
@@ -61,6 +76,12 @@
       }
     }
     if(Array.isArray(raw.errors)) out.errors=raw.errors.filter(e=>e&&typeof e==='object'&&byId[e.lesson]&&['practice','quiz'].includes(e.kind)&&typeof e.message==='string'&&Number.isFinite(e.at)).slice(-200).map(e=>({lesson:e.lesson,kind:e.kind,message:e.message.slice(0,500),at:e.at}));
+    if (raw.pendingErrors && typeof raw.pendingErrors === 'object' && !Array.isArray(raw.pendingErrors)) {
+      for (const l of lessons) {
+        const p = raw.pendingErrors[l.id];
+        if (p && (p.quiz === true || p.practice === true)) out.pendingErrors[l.id] = {quiz:p.quiz === true, practice:p.practice === true};
+      }
+    }
     if (Array.isArray(raw.bookmarks)) out.bookmarks = [...new Set(raw.bookmarks.filter(id => typeof id === 'string' && byId[id]))];
     out.reverse = window.ReverseCampaign.clean(raw.reverse);
     return out;
@@ -266,12 +287,12 @@
   }
   function lesson() {
     const l=current, m=modules[l.module];
-    return `<div class="lesson-layout"><section class="lesson-main"><a class="text-link" href="#course">← К курсу</a><h1>${esc(l.title)}</h1><div class="lesson-meta"><span>Урок ${l.number} / 40</span><span>·</span><span>${l.minutes} минут</span><span class="tag" id="lesson-status">${done(l)?'Пройден':'В процессе'}</span><button class="icon-btn ${state.bookmarks.includes(l.id)?'active':''}" data-bookmark="${l.id}" aria-label="${state.bookmarks.includes(l.id)?'Убрать закладку':'Добавить закладку'}">${icon('bookmark')}</button></div><div class="tabs" role="tablist" aria-label="Разделы урока">${[['theory','Разобраться'],['example','Пример C++'],['check','Проверить себя']].map(([id,label])=>`<button role="tab" aria-selected="${id===lessonTab}" class="${id===lessonTab?'active':''}" data-tab="${id}">${label}</button>`).join('')}</div><div id="lesson-body">${lessonBody(l)}</div><div class="lesson-bottom">${l.number>1?`<a href="#lesson/l${String(l.number-1).padStart(2,'0')}" class="text-link">← Предыдущий</a>`:'<span></span>'}<a class="button" href="${l.number<40?'#lesson/l'+String(l.number+1).padStart(2,'0'):'#progress'}">${l.number<40?'Следующий урок':'Мой прогресс'} ${icon('arrow')}</a></div></section><aside class="lesson-aside"><div class="aside-box"><p class="eyebrow">МОДУЛЬ ${m.id+1}</p><h3>${m.title}</h3>${members(l.module).map(x=>`<a class="aside-link ${x.id===l.id?'active':''}" href="#lesson/${x.id}"><small>${done(x)?'✓':String(x.number).padStart(2,'0')}</small><span>${esc(x.title)}</span></a>`).join('')}</div><div class="aside-box"><h3>Загляни в книгу</h3><p>${esc(l.ref)}</p><a class="text-link" href="${bookLink(l.page)}" target="_blank" rel="noopener">Страница ${l.page} ↗</a><p class="small" style="margin:12px 0 0">Печатная нумерация. В PDF это страница ${l.page+20}.</p></div><div class="aside-box"><h3>Твоя заметка</h3><textarea class="field note-area" data-note="${l.id}" aria-label="Заметка к уроку" placeholder="Что стало понятнее?">${esc(state.notes[l.id]||'')}</textarea><div class="save-status">Сохраняется в этом браузере</div></div></aside></div>`;
+    return `<div class="lesson-layout"><section class="lesson-main"><a class="text-link" href="#course">← К курсу</a><h1>${esc(l.title)}</h1><div class="lesson-meta"><span>Урок ${l.number} / 40</span><span>·</span><span>${l.minutes} минут</span><span class="tag" id="lesson-status">${needsReview(l)?'Нужно исправить':done(l)?'Пройден':'В процессе'}</span><button class="icon-btn ${state.bookmarks.includes(l.id)?'active':''}" data-bookmark="${l.id}" aria-label="${state.bookmarks.includes(l.id)?'Убрать закладку':'Добавить закладку'}">${icon('bookmark')}</button></div><div id="lesson-review-banner">${reviewBanner(l)}</div><div class="tabs" role="tablist" aria-label="Разделы урока">${[['theory','Разобраться'],['example','Пример C++'],['check','Проверить себя']].map(([id,label])=>`<button role="tab" aria-selected="${id===lessonTab}" class="${id===lessonTab?'active':''}" data-tab="${id}">${label}</button>`).join('')}</div><div id="lesson-body">${lessonBody(l)}</div><div class="lesson-bottom">${l.number>1?`<a href="#lesson/l${String(l.number-1).padStart(2,'0')}" class="text-link">← Предыдущий</a>`:'<span></span>'}<a class="button" href="${l.number<40?'#lesson/l'+String(l.number+1).padStart(2,'0'):'#progress'}">${l.number<40?'Следующий урок':'Мой прогресс'} ${icon('arrow')}</a></div></section><aside class="lesson-aside"><div class="aside-box"><p class="eyebrow">МОДУЛЬ ${m.id+1}</p><h3>${m.title}</h3>${members(l.module).map(x=>`<a class="aside-link ${x.id===l.id?'active':''}" href="#lesson/${x.id}"><small>${done(x)?'✓':String(x.number).padStart(2,'0')}</small><span>${esc(x.title)}</span></a>`).join('')}</div><div class="aside-box"><h3>Загляни в книгу</h3><p>${esc(l.ref)}</p><a class="text-link" href="${bookLink(l.page)}" target="_blank" rel="noopener">Страница ${l.page} ↗</a><p class="small" style="margin:12px 0 0">Печатная нумерация. В PDF это страница ${l.page+20}.</p></div><div class="aside-box"><h3>Твоя заметка</h3><textarea class="field note-area" data-note="${l.id}" aria-label="Заметка к уроку" placeholder="Что стало понятнее?">${esc(state.notes[l.id]||'')}</textarea><div class="save-status">Сохраняется в этом браузере</div></div></aside></div>`;
   }
   function lessonBody(l) {
     if (lessonTab==='theory') return `<div class="prose">${say(mentorForLesson(l),l.theory.join('\n\n'),'neutral','Объяснение',true,topicText(l))}</div><div class="callout">Читай исходник как эксперимент: что программа получает, какие данные меняет и что выводит?</div><button class="button primary" data-tab="example">Перейти к примеру ${icon('arrow')}</button>`;
     if (lessonTab==='example') return `<p>${esc(l.description)} Сначала попробуй предсказать вывод.</p><p class="cpp-word-intro">Нажми на подчёркнутое слово в коде, чтобы узнать, что оно означает. <span class="concept-key">Красным отмечена главная тема урока.</span></p>${codeBlock(l.code,`<button class="icon-btn" data-copy="example" aria-label="Скопировать пример">${icon('copy')}</button><button class="icon-btn" data-download="example" aria-label="Скачать пример">${icon('download')}</button>`,true,topicCode(l))}${l.stdin?`<p class="small">Ввод для этого примера: <code>${esc(l.stdin.trimEnd())}</code></p>`:''}<div class="button-row"><button class="button primary" data-show-output>Показать вывод</button><a class="button ghost" href="#practice/${l.id}">Изменить в редакторе</a></div><div id="example-output" class="code-output" hidden><small>ПРОВЕРЕННЫЙ ВЫВОД ПРИМЕРА</small><pre>${esc(l.output)}</pre></div><p class="footer-note">Вывод заранее проверен компилятором. Эта кнопка не запускает произвольный C++ в браузере.</p><button class="button" data-tab="check">Проверить понимание ${icon('arrow')}</button>`;
-    return `<p>Два шага: ответь на вопрос, затем напиши программу самостоятельно. Урок засчитывается после обоих.</p><section class="quiz-box"><div class="eyebrow">01 / ПОНИМАНИЕ</div><h3>${esc(l.quiz.question)}</h3><div class="quiz-options">${l.quiz.options.map((o,i)=>`<button class="quiz-option ${state.quiz[l.id]&&i===l.quiz.answer?'correct':''}" data-quiz="${i}"><small>${String.fromCharCode(65+i)}</small><span>${esc(o)}</span></button>`).join('')}</div><div id="quiz-feedback" class="feedback correct" ${state.quiz[l.id]?'':'hidden'}>${state.quiz[l.id]?'✓ Уже пройдено. '+esc(l.quiz.explanation):''}</div></section><section class="practice-box"><div class="eyebrow">02 / ПРАКТИКА</div>${say(mentorForLesson(l),`Напиши полную программу для задания «${l.title}». Если забудешь, открой пример — он не вставит код в редактор.`,'neutral','Задание',true)}<form id="answer-form"><div class="code-panel practice-terminal"><div class="code-toolbar practice-toolbar"><span class="terminal-dots" aria-hidden="true"><i></i><i></i><i></i></span><span>main.cpp</span></div><textarea id="practice-code" class="editor" aria-label="Напиши программу C++" placeholder="Напиши программу здесь…" spellcheck="false">${esc(state.practiceDrafts[l.id]||'')}</textarea><div id="typing-suggestion" class="typing-suggestion" aria-live="polite" hidden></div></div><div class="button-row"><button class="button primary" type="submit">Проверить код</button><button class="button ghost" type="button" data-example-toggle aria-expanded="false">Посмотреть пример</button><button class="button ghost" type="button" data-hint>Подсказка</button></div></form><div id="practice-example" hidden><p class="small">Пример только для просмотра</p>${codeBlock(l.code,'',false,topicCode(l))}</div><p class="hint" id="hint" hidden>${esc(l.hint)}</p><div id="answer-feedback" class="feedback correct" role="status" aria-live="polite" ${state.practice[l.id]?'':'hidden'}>${state.practice[l.id]?'✓ Задание уже выполнено. Можно повторить.':''}</div><div id="practice-output" class="code-output" hidden></div><a id="practice-next" class="button primary" href="${l.number<40?'#lesson/l'+String(l.number+1).padStart(2,'0'):'#progress'}" ${done(l)?'':'hidden'}>${l.number<40?'Следующий урок':'Мой прогресс'}</a><p class="small muted">Учебная проверка сравнивает программу с примером и допустимыми вариантами. Это не компиляция C++; другие правильные решения могут не совпасть.</p></section>`;
+    return `<p>Два шага: ответь на вопрос, затем напиши программу самостоятельно. Урок засчитывается после обоих.</p><section class="quiz-box"><div class="eyebrow">01 / ПОНИМАНИЕ</div><h3>${esc(l.quiz.question)}</h3><div class="quiz-options">${l.quiz.options.map((o,i)=>`<button class="quiz-option ${state.quiz[l.id]&&i===l.quiz.answer?'correct':''}" data-quiz="${i}"><small>${String.fromCharCode(65+i)}</small><span>${esc(o)}</span></button>`).join('')}</div><div id="quiz-feedback" class="feedback correct" ${state.quiz[l.id]||pendingFor(l).quiz?'':'hidden'}>${state.quiz[l.id]&&!pendingFor(l).quiz?'✓ Уже пройдено. '+esc(l.quiz.explanation):pendingFor(l).quiz?'Нужно ответить на вопрос ещё раз.':''}</div></section><section class="practice-box"><div class="eyebrow">02 / ПРАКТИКА</div>${say(mentorForLesson(l),`Напиши полную программу для задания «${l.title}». Если забудешь, открой пример — он не вставит код в редактор.`,'neutral','Задание',true)}<form id="answer-form"><div class="code-panel practice-terminal"><div class="code-toolbar practice-toolbar"><span class="terminal-dots" aria-hidden="true"><i></i><i></i><i></i></span><span>main.cpp</span></div><textarea id="practice-code" class="editor" aria-label="Напиши программу C++" placeholder="Напиши программу здесь…" spellcheck="false">${esc(state.practiceDrafts[l.id]||'')}</textarea><div id="typing-suggestion" class="typing-suggestion" aria-live="polite" hidden></div></div><div class="button-row"><button class="button primary" type="submit">Проверить код</button><button class="button ghost" type="button" data-example-toggle aria-expanded="false">Посмотреть пример</button><button class="button ghost" type="button" data-hint>Подсказка</button></div></form><div id="practice-example" hidden><p class="small">Пример только для просмотра</p>${codeBlock(l.code,'',false,topicCode(l))}</div><p class="hint" id="hint" hidden>${esc(l.hint)}</p><div id="answer-feedback" class="feedback correct" role="status" aria-live="polite" ${state.practice[l.id]||pendingFor(l).practice?'':'hidden'}>${pendingFor(l).practice?'Нужно исправить код и проверить его ещё раз.':state.practice[l.id]?'✓ Задание уже выполнено. Можно повторить.':''}</div><div id="practice-output" class="code-output" hidden></div><a id="practice-next" class="button primary" href="${l.number<40?'#lesson/l'+String(l.number+1).padStart(2,'0'):'#progress'}" ${done(l)&&!needsReview(l)?'':'hidden'}>${l.number<40?'Следующий урок':'Мой прогресс'}</a><p class="small muted">Учебная проверка сравнивает программу с примером и допустимыми вариантами. Это не компиляция C++; другие правильные решения могут не совпасть.</p></section>`;
 
 
   }
@@ -307,10 +328,12 @@
   }
   function errorsPage() {
     const entries=state.errors.slice().reverse();
-    return `${intro('РАЗБОР ОШИБОК','Учимся на попытках.','Здесь сохраняются неудачные проверки в вопросах и практике — максимум 200 последних попыток в этом браузере. Несовпадение с образцом не всегда означает ошибку C++.')}<div class="error-summary"><strong>Ошибки <span>${entries.length}</span></strong><small>Учитываются с момента добавления журнала</small></div>${entries.length?'<div class="error-list">'+entries.map(e=>{const l=byId[e.lesson];const date=new Date(e.at).toLocaleString('ru-RU',{dateStyle:'short',timeStyle:'short'});const advice=e.kind==='quiz'?'Повтори объяснение темы и попробуй ответить своими словами.':(l.hint||'Повтори пример урока и сравни указанное место со своим кодом.');return `<article class="panel error-card"><div class="error-card-top"><strong>Урок ${l.number}: ${esc(l.title)}</strong><small>${esc(date)}</small></div><p><b>${e.kind==='quiz'?'Вопрос':'Практика'}:</b> ${esc(e.message)}</p><p><b>Что повторить:</b> ${esc(advice)}</p><div class="button-row"><a class="button" href="#lesson/${l.id}">Объяснение урока</a>${l.id==='l02'?'<a class="button ghost" href="https://learn.microsoft.com/ru-ru/cpp/cpp/cpp-type-system-modern-cpp?view=msvc-170" target="_blank" rel="noopener">Статья · типы и переменные</a>':`<a class="button ghost" href="${bookLink(l.page)}" target="_blank" rel="noopener">Книга · стр. ${l.page}</a>`}</div><p class="small muted">${l.id==='l02'?'Microsoft Learn: типы, переменные и инициализация.':'Раздел книги: '+esc(l.ref)}</p></article>`}).join('')+'</div>':'<div class="empty">Пока записей нет. Если ответ при проверке не совпадёт с ожидаемым, здесь появится разбор.</div>'}`;
+    const pending = lessons.filter(needsReview);
+    return `${intro('РАЗБОР ОШИБОК','Учимся на попытках.','Здесь сохраняются неудачные проверки в вопросах и практике — максимум 200 последних попыток в этом браузере. Несовпадение с образцом не всегда означает ошибку C++.')}${pending.length ? `<section class="review-notice" role="status"><strong>Нужно исправить: ${pending.length} ${pending.length===1?'урок':'уроков'}</strong><p>Пока ошибки не исправлены, следующие уроки закрыты.</p><div class="button-row">${pending.map(l=>`<a class="button" href="#lesson/${esc(l.id)}/check">Урок ${l.number}: исправить</a>`).join('')}</div></section>` : ''}<div class="error-summary"><strong>Ошибки <span>${entries.length}</span></strong><small>Учитываются с момента добавления журнала</small></div>${entries.length?'<div class="error-list">'+entries.map(e=>{const l=byId[e.lesson];const date=new Date(e.at).toLocaleString('ru-RU',{dateStyle:'short',timeStyle:'short'});const advice=e.kind==='quiz'?'Повтори объяснение темы и попробуй ответить своими словами.':(l.hint||'Повтори пример урока и сравни указанное место со своим кодом.');return `<article class="panel error-card"><div class="error-card-top"><strong>Урок ${l.number}: ${esc(l.title)}</strong><small>${esc(date)}</small></div><p><b>${e.kind==='quiz'?'Вопрос':'Практика'}:</b> ${esc(e.message)}</p><p><b>Что повторить:</b> ${esc(advice)}</p><div class="button-row"><a class="button" href="#lesson/${l.id}">Объяснение урока</a>${l.id==='l02'?'<a class="button ghost" href="https://learn.microsoft.com/ru-ru/cpp/cpp/cpp-type-system-modern-cpp?view=msvc-170" target="_blank" rel="noopener">Статья · типы и переменные</a>':`<a class="button ghost" href="${bookLink(l.page)}" target="_blank" rel="noopener">Книга · стр. ${l.page}</a>`}</div><p class="small muted">${l.id==='l02'?'Microsoft Learn: типы, переменные и инициализация.':'Раздел книги: '+esc(l.ref)}</p></article>`}).join('')+'</div>':'<div class="empty">Пока записей нет. Если ответ при проверке не совпадёт с ожидаемым, здесь появится разбор.</div>'}`;
   }
   function recordError(lesson,kind,message){
     state.errors.push({lesson:lesson.id,kind,message:String(message).slice(0,500),at:Date.now()});
+    (state.pendingErrors[lesson.id] ||= {})[kind] = true;
     if(state.errors.length>200)state.errors=state.errors.slice(-200);
 
   }
@@ -340,13 +363,20 @@
     $('#content').innerHTML = ({home,course,lesson,games:gamesPage,practice:editorPage,lab,book,progress,errors:errorsPage,notes,settings:voiceSettings,levels:campaign.overview,level:()=>campaign.level(location.hash.split('/')[1]),transcribe:()=>campaign.transcribe(location.hash.split('/')[1])}[route]||home)();
   }
   function navigate() {
-    const [r,id]=location.hash.slice(1).split('/');
+    const [r,id,section]=location.hash.slice(1).split('/');
+    const target = byId[id];
+    const blocker = firstPending();
+    if ((r === 'lesson' || r === 'practice') && target && blocker && target.number > blocker.number) {
+      toast('Сначала исправь ошибки в уроке ' + blocker.number + '.');
+      location.hash = '#lesson/' + blocker.id + '/check';
+      return;
+    }
     campaign.stop();
     if (lessonMap.open) lessonMap.close();
     route=['levels','level','transcribe','home','course','lesson','games','practice','lab','book','progress','errors','notes','settings'].includes(r)?r:'home';
 
     current=byId[id]||byId[state.last];
-    if(route==='lesson') { state.last=current.id; save(); lessonTab='theory'; }
+    if(route==='lesson') { state.last=current.id; save(); lessonTab=section==='check'?'check':'theory'; }
     if(route==='course') { filter='Все'; query=''; }
     render();
     if(route==='course' && /^\d+$/.test(id||'') && modules[Number(id)]) {
@@ -359,7 +389,7 @@
   }
   function celebrateCompletion(lesson, oldCount) {
     const count=completed();
-    if(count<=oldCount)return;
+    if(count<=oldCount || needsReview(lesson))return;
     const previousLevel=playerLevel(oldCount), level=playerLevel(count), reward=rewardMilestones.find(m=>m.n>oldCount&&m.n<=count);
     const dialog=document.createElement('dialog');
     dialog.className='completion-dialog';
@@ -379,7 +409,9 @@
     dialog.showModal();
   }
   function updateLessonStatus() {
-    if($('#lesson-status')) $('#lesson-status').textContent=done(current)?'Пройден':'В процессе';
+    if($('#lesson-status')) $('#lesson-status').textContent=needsReview(current)?'Нужно исправить':'Пройден' ;
+    if($('#lesson-status') && !needsReview(current) && !done(current)) $('#lesson-status').textContent='В процессе';
+    if($('#lesson-review-banner')) $('#lesson-review-banner').innerHTML=reviewBanner(current);
     renderNav();
   }
   function renderLessonMap() {
@@ -388,8 +420,11 @@
     $('#lesson-map-grid').innerHTML = lessons.map(l => {
       const isCurrent = route === 'lesson' && current.id === l.id;
       const isDone = done(l);
+      const blocker = firstPending();
+      const isBlocked = !!blocker && l.number > blocker.number;
       const status = isCurrent ? 'текущий урок' + (isDone ? ', пройден' : '') : isDone ? 'пройден' : 'не пройден';
-      return `<a href="#lesson/${esc(l.id)}" class="lesson-map-item ${isDone ? 'is-complete' : ''} ${isCurrent ? 'is-current' : ''}" ${isCurrent ? 'aria-current="page"' : ''} aria-label="Урок ${l.number}: ${esc(l.title)}, ${status}" title="${esc(l.title)}"><span>${l.number}</span>${isDone ? '<span class="lesson-map-check" aria-hidden="true">✓</span>' : ''}</a>`;
+      const access = isBlocked ? ', сначала исправь ошибки в уроке ' + blocker.number : needsReview(l) ? ', нужно исправить ошибки' : '';
+      return `<a href="#lesson/${esc(l.id)}" class="lesson-map-item ${isDone ? 'is-complete' : ''} ${isBlocked ? 'is-blocked' : ''} ${needsReview(l) ? 'needs-review' : ''} ${isCurrent ? 'is-current' : ''}" ${isCurrent ? 'aria-current="page"' : ''} aria-label="Урок ${l.number}: ${esc(l.title)}, ${status}${access}" title="${esc(l.title)}"><span>${l.number}</span>${isBlocked ? '<span class="lesson-map-check" aria-hidden="true">🔒</span>' : needsReview(l) ? '<span class="lesson-map-check" aria-hidden="true">!</span>' : isDone ? '<span class="lesson-map-check" aria-hidden="true">✓</span>' : ''}</a>`;
     }).join('');
   }
   const lessonMap = $('#lesson-map');
@@ -457,6 +492,10 @@
         if(file.size>8*1024*1024) throw Error('Файл слишком большой. Максимум 8 МБ.');
         const incoming=cleanState(JSON.parse(await file.text()));
         for(const k of ['quiz','practice','answers','notes','drafts']) Object.assign(state[k],incoming[k]);
+        for (const l of lessons) {
+          const p = incoming.pendingErrors[l.id];
+          if (p) { const here = (state.pendingErrors[l.id] ||= {}); if (p.quiz) here.quiz = true; if (p.practice) here.practice = true; }
+        }
         state.bookmarks=[...new Set([...state.bookmarks,...incoming.bookmarks])];
         campaign.merge(incoming.reverse);
         state.errors=[...state.errors,...incoming.errors].sort((a,b)=>a.at-b.at).slice(-200);save();render();toast('Прогресс импортирован');
@@ -488,13 +527,13 @@
     if(e.target.id!=='answer-form')return;e.preventDefault();
     const oldCount=completed(), val=$('#practice-code').value, result=compareProgram(val,current);
     state.practiceDrafts[current.id]=val;
-    if(result.ok) state.practice[current.id]=true;
+    if(result.ok) { state.practice[current.id]=true; clearPending(current,'practice'); }
     else if(val.trim()) recordError(current,'practice',result.message);
     save();const fb=$('#answer-feedback');fb.hidden=false;fb.className='feedback '+(result.ok?'correct':'wrong');
-    fb.textContent=result.ok?'✓ Программа совпадает с учебным решением. '+(state.quiz[current.id]?'Урок пройден.':'Теперь ответь на вопрос выше.'):result.message;
+    fb.textContent=result.ok?'✓ Программа совпадает с учебным решением. '+(needsReview(current)?'Исправь оставшиеся ошибки в этом уроке.':state.quiz[current.id]?'Урок пройден.':'Теперь ответь на вопрос выше.'):result.message;
     const output=$('#practice-output');output.hidden=!result.ok;
     if(result.ok) output.textContent='Ожидаемый вывод примера:\n'+current.output;
-    const nextButton=$('#practice-next');if(nextButton)nextButton.hidden=!done(current);
+    const nextButton=$('#practice-next');if(nextButton)nextButton.hidden=!done(current)||needsReview(current);
     updateLessonStatus();celebrateCompletion(current,oldCount);
 
   });
@@ -527,13 +566,13 @@
     if(Object.hasOwn(el.dataset,'hint')) $('#hint').hidden=!$('#hint').hidden;
     if(Object.hasOwn(el.dataset,'quiz')) {
       const oldCount=completed(), answer=Number(el.dataset.quiz), ok=answer===current.quiz.answer;
-      if(ok) state.quiz[current.id]=true;
+      if(ok) { state.quiz[current.id]=true; clearPending(current,'quiz'); }
       else recordError(current,'quiz','Ответ не совпал с верным. '+current.quiz.explanation);
       document.querySelectorAll('[data-quiz]').forEach(b=>b.classList.remove('correct','wrong'));
       el.classList.add(ok?'correct':'wrong');
       const fb=$('#quiz-feedback');fb.hidden=false;fb.className='feedback '+(ok?'correct':'wrong');
       fb.textContent=ok?'✓ Верно. '+current.quiz.explanation:'Попробуй ещё раз. '+current.quiz.explanation;
-      save();updateLessonStatus();const nextButton=$('#practice-next');if(nextButton)nextButton.hidden=!done(current);celebrateCompletion(current,oldCount);
+      save();updateLessonStatus();const nextButton=$('#practice-next');if(nextButton)nextButton.hidden=!done(current)||needsReview(current);celebrateCompletion(current,oldCount);
 
     }
     if(el.dataset.copy) copy(el.dataset.copy==='editor'?$('#editor').value:current.code);
